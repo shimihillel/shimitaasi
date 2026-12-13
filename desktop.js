@@ -1,0 +1,415 @@
+// Desktop presentation only. All writes go through the existing app and sync store.
+(() => {
+  'use strict';
+  const host = document.createElement('div');
+  host.id = 'desktop';
+  host.hidden = true;
+  const root = host.attachShadow({mode:'open'});
+  const $ = id => root.getElementById(id);
+  root.innerHTML = `
+<div class="frame">
+<aside>
+<div class="logo">
+<svg viewBox="0 0 60 61"><g transform="rotate(5 30 30)" stroke="#2d2937" stroke-linejoin="round"><rect x="8" y="11" width="43" height="44" rx="9" fill="#2d2937" stroke-width="3"/><rect x="5" y="8" width="43" height="44" rx="9" fill="#fff2a1" stroke-width="2.5"/><path d="m15 29 8 7 15-18" stroke-width="6.5" stroke-linecap="round" fill="none"/><path d="M15 43h22" stroke-width="2.5" stroke-linecap="round"/></g><path d="M50 1q1 8 9 9-8 1-9 9-2-8-9-9 7-2 9-9Z" fill="#c9ecd5" stroke="#2d2937" stroke-width="2.1" stroke-linejoin="round"/></svg>
+<div><b>שימי, תעשי</b><small>דבר אחד בכל פעם.</small></div>
+</div>
+<nav aria-label="רשימות" id="nav"></nav>
+<section class="mini"><div class="mhead"><button id="monthTitle" title="פתיחת היומן המלא"></button><div class="line"><button class="arrow" data-m="-1" aria-label="חודש קודם" data-i="right"></button><button class="arrow" data-m="1" aria-label="חודש הבא" data-i="left"></button></div></div><div class="month" id="month"></div></section>
+<div class="aspace"></div>
+<div class="foot">
+  <button id="cloud" title="חיבור וסנכרון"><span data-i="cloud"></span><span id="status"></span></button>
+  <button id="backup" title="גיבוי ושחזור" aria-label="גיבוי ושחזור" data-i="backup"></button>
+</div>
+</aside>
+<main>
+<header class="top"><div><div class="title"><h1>השבוע שלי<svg class="brush" viewBox="0 0 200 20" preserveAspectRatio="none"><path fill="#d8c4fa" d="M2 7 190 1l-1 3 10 2-3 8L5 19l2-3-7-2Z"/></svg></h1>
+<svg class="heart" viewBox="0 0 55 50" fill="none" stroke="#423650" stroke-linejoin="round" stroke-linecap="round"><path d="M31 43C17 36 3 27 5 17 6 7 20 7 25 19 25 7 37 1 43 10 49 19 40 31 31 43Z" fill="#eedffd" stroke-width="2.6"/><path d="m10 5-2-4M3 10l-3-2M48 25l5 1m-7 4 4 3" stroke-width="2.2"/></svg></div>
+<div class="datebar"><button data-w="-1" class="arrow" aria-label="שבוע קודם" data-i="right"></button><bdi id="range"></bdi><button class="arrow" data-w="1" aria-label="שבוע הבא" data-i="left"></button><button class="today" id="today">היום</button></div></div>
+<div class="tools"><button class="add" id="add"><span data-i="plus"></span><span id="addLabel">עוד מטלה</span></button><button class="search" id="search" aria-label="חיפוש" data-i="search"></button></div></header>
+<section id="week" class="week" aria-label="השבוע שלי"></section>
+<div class="bottom">
+<section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="quiet" id="order"></button></div>
+<p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button><section id="later"></section></section>
+<div class="notes">
+<section class="note">
+<svg class="flash" viewBox="0 0 68 55" fill="none" stroke="#38303a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M38 5Q36 24 20 27q17 0 19 20 2-18 18-21Q40 24 38 5Z" fill="#fffcef"/><path d="M15 3q-1 9-10 11 9 1 10 10 1-9 9-10-8-2-9-11Z" fill="#d8c4f8"/><path d="m54 37 6 4m-12 1 2 7M29 9l-3-5"/></svg>
+<h3 id="focusTitle">מה עכשיו?</h3><p id="focusTask"></p><div class="spread"><time id="focusTime"></time><button id="finish" class="finish"><span data-i="check"></span>סיימתי</button></div></section>
+<section class="progress"><div class="spread"><h3>הקצב שלך</h3><b id="score"></b></div><div class="meter"><div id="fill"></div></div><p id="hint"></p></section>
+<svg class="sketch" viewBox="0 0 310 174" fill="none" stroke="#383143" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="158" cy="148" rx="132" ry="12" fill="#eee9e3" stroke="none"/>
+<g transform="rotate(-4 176 123)"><path d="m82 99 128-20 67 39 1 14-136 24-64-40Z" fill="#cab3ef"/><path d="m80 102 130-20 65 35-134 24Z" fill="#e5d7f9"/><path d="m141 141 134-24v11l-134 24Z" fill="#fffdf6"/><path d="m149 144 117-21" stroke="#aa9cb7" stroke-width="1.3"/><path d="m160 140 18-3v22l-9-4-9 7Z" fill="#f8d779"/><path d="m84 87 118-19 57 30 1 13-123 22-54-31Z" fill="#abdbbd"/><path d="m83 86 120-20 56 32-122 22Z" fill="#d6efdd"/><path d="m137 120 122-22v10l-122 22Z" fill="#fffdf6"/><path d="m143 124 110-20" stroke="#b1a3b7" stroke-width="1.3"/><path d="m159 91 34-6 13 6-33 6Z" fill="#fffdf5" stroke-width="1.5"/><path d="M102 85q-2-14-10-10t2 12m20-4q-1-14-9-10t1 12m22-4q-2-14-10-10t2 12m20-4q-2-14-10-10t2 12m20-4q-1-14-9-10t2 12m20-4q-1-14-9-10t2 12m20-4q-1-14-9-10t2 12m20-4q-2-14-9-10t2 12" stroke-width="2.4"/></g>
+<path d="M44 82C6 63 5 117 47 116" fill="#fff1af" stroke-width="3"/><path d="M44 92c-24-14-23 13 2 14" fill="#fcfbf7" stroke-width="2.5"/>
+<path d="M37 71q3 65 17 68c16 8 50 8 61-5q9-17 9-63Z" fill="#fff1af" stroke-width="3.2"/><ellipse cx="80.5" cy="71" rx="43.5" ry="12.8" fill="#fffdf3"/><path d="M44 76q33-17 73-1-33 16-73 1Z" fill="#995d43" stroke-width="1.8"/><path d="M64 104q-6 0-6-6m6 6q5 0 6-6m23 4q-6 0-6-6m6 6q5 0 6-6m-29 16q9 10 19-1"/><path d="m52 111 8 1m40-2 8-2" stroke="#efae84" stroke-width="5"/><path d="M65 47c-12-15 13-18 2-33m16 35c-12-13 22-26 6-43m12 41c-5-8 11-13 6-22" stroke-width="2.4"/>
+<g transform="rotate(-33 224 58)"><path d="M157 49h117v13H157l-19-7Z" fill="#ffe785"/><path d="m157 49-19 6 19 7 3-7Z" fill="#fce3c6"/><path d="m139 55 7-2v5Z" fill="#383143"/><path d="M268 49h13q9 6 0 13h-13Z" fill="#efa7ac"/><path d="M262 49h7v13h-7Z" fill="#fff"/><path d="M160 55h101" stroke-width="1.4"/></g>
+<path d="M147 48c-30-13-17-30-5-17 7-19 24-7 5 17Z" fill="#ecb2c2" stroke-width="2.4"/><path d="M286 64q-2 12-13 14 11 0 13 14 2-14 12-15-10-2-12-13ZM19 42q-1 9-10 10 9 2 10 10 2-8 9-10-8-1-9-10Z" fill="#ffe381" stroke-width="2.3"/><path d="m208 28 3-13m6 18 11-10m-27 10-6-9m96 95 7-4m-6 12 11 1" stroke-width="2.4"/>
+</svg>
+</div></div>
+</main></div>
+<dialog id="find" aria-label="חיפוש במחברת"><div class="spread"><h2>חיפוש במחברת</h2><button class="close" aria-label="סגירה">×</button></div><br><input autocomplete="off" aria-label="חיפוש במחברת" id="query" placeholder="מה לחפש?"><div class="results" id="results"></div></dialog>
+`;
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = 'desktop.css?v=32';
+  const shell = document.querySelector('.app-shell');
+  const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
+const icons={
+backup:'M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4',
+list:'M9 5h12M9 12h12M9 19h12M2 5l1.4 1.5L6 3.5M2 12l1.4 1.5L6 10.5M2 19l1.4 1.5L6 17.5',
+cart:'M2 3h3l3 13h11l3-10H6M10 20a1 1 0 1 0 0 .1m9-.1a1 1 0 1 0 0 .1',
+repeat:'M3 11V8a3 3 0 0 1 3-3h14m-4-4 4 4-4 4M21 13v3a3 3 0 0 1-3 3H4m4 4-4-4 4-4',
+cal:'M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7 3v4m10-4v4M3 10h18M8 14h1m5 0h1m-7 3h1',
+star:'m12 2 3.1 6.5 7.1 1-5.1 5 .9 7.1-6-3.4-6.3 3.4 1.2-7.1-5.1-5 7.1-1Z',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 6v6l4 2',
+right:'m9 5 7 7-7 7',left:'m15 5-7 7 7 7',down:'m5 9 7 7 7-7',up:'m5 15 7-7 7 7',plus:'M12 4v16M4 12h16',check:'m4 12 5 5L20 6',
+search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
+cloud:'M6 19a5 5 0 0 1-1-9.9A7 7 0 0 1 18.5 9 5.1 5.1 0 0 1 18 19H6Zm3-6 2 2 5-5',
+info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v5m0-9v.5',
+sort:'M7 3v18m-4-4 4 4 4-4M17 21V3l-4 4m4-4 4 4',
+grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1'
+};
+const icon=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'" '+(n==='grip'?'style="stroke-width:3.5"':'')+'/></svg>';
+const circle='<svg viewBox="0 0 46 43"><path d="M32 5C16-1 2 10 3 24c2 19 34 21 39 3C47 8 29 1 16 6" fill="none" stroke="#775199" stroke-width="2.1" stroke-linecap="round"/></svg>';
+const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M7 34Q30 33 53 7M27 29q-18 1-15-15 10 0 15 15zm5-3q7-9 20-1-6 8-20 1zm4-5Q29 10 37 5q7 8-1 16zm10-6Q47 3 60 3q-1 8-14 12Z" fill="#cfead9"/></svg>';
+
+  root.querySelectorAll('[data-i]').forEach(el => el.innerHTML = icon(el.dataset.i));
+
+  const months = 'ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר'.split(' ');
+  const menus = ['לעשות','לקנות','קבועות','מסומנות בכוכב','יומן שבועי'];
+  const glyphs = ['list','cart','repeat','star','cal'];
+  const colors = ['#ae8cd9','#77b999','#e5b956','#e3999c'];
+  const esc = x => String(x ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;')
+    .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+  const marker = '<svg class="brush" viewBox="0 0 180 12" preserveAspectRatio="none"><path fill="#ffef9f" d="M1 4 177 0l3 8-177 4Z"/></svg>';
+  const dayName = key => weekdayLabels[dateFromKey(key).getDay()];
+  const addDays = (key, n) => {
+    const d = dateFromKey(key);
+    d.setDate(d.getDate() + n);
+    return keyFromDate(d);
+  };
+  const monthName = d => months[d.getMonth()] + ' ' + d.getFullYear();
+  const firstOfWeek = key => addDays(key, -dateFromKey(key).getDay());
+  let today = todayKey(), selected = today, calendar = dateFromKey(today);
+  let view = isShoppingMode() ? 1 : 0, expanded = false, sorting = false;
+  let dragging = null, lastData = '', visibleOpen = [];
+  const active = () => wide.matches && !host.hidden;
+  const findItem = id => currentItems().find(t => t.id === id);
+  const pendingFor = key => tasks.filter(t => !t.done && belongs(t,key));
+
+  // Unscheduled and overdue tasks stay with today. A range has only one
+  // underlying record even when it occurs in more than one calendar cell.
+  function belongs(t,key) {
+    if (t.done) return t.doneAt === key;
+    if (isRangeTask(t)) return isDateInTaskRange(key,t);
+    if (key === today) return belongsToToday(t);
+    return t.scheduleMode !== 'now' && t.scheduleDate === key;
+  }
+  function weekItems(first) {
+    const week = Array.from({length:7}, (_,k) => addDays(first,k));
+    const seen = new Set(), list = [];
+    for (const key of week) {
+      for (const task of tasks) {
+        if (seen.has(task.id) || !belongs(task,key)) continue;
+        seen.add(task.id);
+        list.push(task);
+      }
+    }
+    return list;
+  }
+  function goTo(key, nextView = 0) {
+    selected = key;
+    calendar = dateFromKey(key);
+    view = nextView;
+    expanded = sorting = false;
+    if (isShoppingMode() !== (view === 1)) switchList(view === 1 ? 'shopping' : 'tasks');
+    render();
+    window.scrollTo(0,0);
+  }
+  function renderMonth() {
+    const first = keyFromDate(new Date(calendar.getFullYear(),calendar.getMonth(),1,12));
+    const start = firstOfWeek(first);
+    const next = keyFromDate(new Date(calendar.getFullYear(),calendar.getMonth()+1,1,12));
+    const days = Math.ceil(daysBetweenKeys(start,next)/7)*7;
+    $('monthTitle').textContent = monthName(calendar);
+    $('month').innerHTML = [...'אבגדהוש'].map(x=>'<span>'+x+'</span>').join('') +
+      Array.from({length:days},(_,k)=>{
+        const key = addDays(start,k), d = dateFromKey(key);
+        const style = key===selected ? 'selected ' : d.getMonth()!==calendar.getMonth() ? 'fade ' : '';
+        return '<button data-day="'+key+'" aria-label="'+formatCalendarDate(key)+'" class="'+style+
+          (pendingFor(key).length?'busy':'')+'">'+d.getDate()+'</button>';
+      }).join('');
+  }
+  function renderWeek(first) {
+    const a = dateFromKey(first), b = dateFromKey(addDays(first,6));
+    $('range').innerHTML = a.getMonth()===b.getMonth()
+      ? '<bdi dir="ltr">'+a.getDate()+'–'+b.getDate()+'</bdi> ב'+monthName(b)
+      : a.getDate()+' ב'+months[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' – '+b.getDate()+' ב'+monthName(b);
+    $('week').innerHTML = weekdayLabels.map((name,k)=>{
+      const key = addDays(first,k);
+      const rows = pendingFor(key);
+      const more = rows.length-2;
+      const events = rows.slice(0,2).map(t=>{
+        const color = t.onHead ? 2 : t.recurringId ? 1 : isRangeTask(t) ? 3 : t.scheduleTime ? 0 : 1;
+        return '<div class="event" draggable="true" title="'+esc(t.text)+'" data-task="'+esc(t.id)+
+          '"><i style="--color:'+colors[color]+'"></i><span>'+esc(t.text)+'</span></div>';
+      }).join('');
+      return '<div role="button" tabindex="0" class="day '+(selected===key?'chosen':'')+
+        '" data-day="'+key+'" aria-pressed="'+(key===selected)+'"><div class="dayhead"><span>'+name+
+        '</span><strong>'+dateFromKey(key).getDate()+(key===today?circle:'')+'</strong></div>'+events+
+        (more>0?'<span class="other">ועוד '+(more===1?'אחת':more)+'</span>':!rows.length?
+          (k===6?sprig:'<div class="free">יום פנוי</div>'):'')+'</div>';
+    }).join('');
+  }
+  function describe(t) {
+    if (isRangeTask(t)) return formatDateRange(t);
+    if (isShoppingMode()) return '';
+    if (view===4 || view===3) return formatCalendarDate(t.scheduleDate || t.doneAt || today,false);
+    if (getCountdownLabel(t) && selected===today) return getCountdownLabel(t);
+    if (t.scheduleMode==='exact' && t.scheduleDate<today && selected===today && !t.done)
+      return formatCalendarDate(t.scheduleDate,false);
+    return '';
+  }
+  function meta(t) {
+    return (t.recurringId?icon('repeat'):'') + esc(describe(t)) +
+      (t.scheduleTime?icon('clock')+'<bdi>'+esc(t.scheduleTime)+'</bdi>':'');
+  }
+  function row(t, index, movable = false) {
+    const id = esc(t.id);
+    const button = (attr, label, content, cls, disabled=false) =>
+      '<button class="'+cls+'" '+attr+'="'+id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"'+
+      (disabled?' disabled':'')+'>'+content+'</button>';
+    const handles = sorting && movable ? '<span class="drag">'+icon('grip')+'</span><span class="shift">'+
+      button('data-up','העלאה',icon('up'),'up',!canSwap(index,index-1))+
+      button('data-down','הורדה',icon('down'),'down',!canSwap(index,index+1))+'</span>':'';
+    return '<div class="row '+(t.done?'done':'')+'" data-item="'+id+'" draggable="'+(!t.done)+'">'+handles+
+      button('data-check',t.done?'ביטול סימון':'סמני שבוצע',t.done?icon('check'):'','box')+
+      button('data-edit',t.text,'<span>'+esc(t.text)+(t.onHead&&!t.done?marker:'')+'</span>','text')+
+      '<time title="'+esc(formatTaskMeta(t))+'">'+meta(t)+'</time>'+
+      (t.done?'':button('data-star',t.onHead?'הסרת הכוכב':'סימון בכוכב',icon('star'),'star '+(t.onHead?'on':'')))+'</div>';
+  }
+  function render() {
+    if (!wide.matches || dragging) return;
+    const now = todayKey();
+    if (now!==today && selected===today) { selected=now; calendar=dateFromKey(now); }
+    today=now;
+    if (isShoppingMode()) view=1;
+    else if (view===1) view=0;
+    const first=firstOfWeek(selected);
+    const dayTasks=tasks.filter(t=>belongs(t,selected));
+    const starred=tasks.filter(t=>t.onHead&&!t.done);
+    const all=[dayTasks,shoppingItems,recurringTasks,starred,weekItems(first)];
+    const items=all[view];
+    const done=items.filter(t=>t.done);
+    const open=items.filter(t=>!t.done);
+    visibleOpen=view===4 ? open : sortOpenItems(open);
+    const reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
+    $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
+      '" class="'+(view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
+      (i===4?'':'<small>'+all[i].filter(t=>!t.done).length+'</small>')+'</button>').join('');
+    renderMonth();
+    renderWeek(first);
+    $('heading').textContent=view===0 ? (selected===today?'המשימות להיום':selected===tomorrowKey()?
+      'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
+    $('addLabel').textContent=view===1?'צריך לקנות':'עוד מטלה';
+    $('order').hidden=view===4||!open.length;
+    $('order').innerHTML=icon(sorting?'check':'sort')+(sorting?'סיימתי לסדר':'סדרי לי');
+    $('sortHelp').hidden=!sorting;
+    $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,true)).join('')||
+      '<p class="empty">'+(view===3?'לחצי על כוכב ליד מטלה כדי לראות אותה כאן.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>';
+    $('doneToggle').hidden=!done.length;
+    $('doneToggle').innerHTML=icon(expanded?'up':'down')+(view===1?'נקנו':'הושלמו')+' ('+done.length+')';
+    $('doneToggle').setAttribute('aria-expanded',String(expanded));
+    $('done').innerHTML=expanded?done.map(t=>row(t)).join(''):'';
+    $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
+    $('later').innerHTML=reminders.length?'<h3>תזכורות להמשך</h3>'+reminders.map(t=>row(t)).join(''):'';
+    const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0];
+    $('focusTitle').textContent=view===1?'מה לקנות?':'מה עכשיו?';
+    $('focusTask').textContent=next?.text||'אפשר לנוח קצת.';
+    if(next) $('focusTask').dataset.edit=next.id;
+    else delete $('focusTask').dataset.edit;
+    $('focusTime').innerHTML=next?meta(next):'';
+    $('finish').hidden=!next;
+    if(next) $('finish').dataset.check=next.id;
+    $('score').textContent=done.length+' מתוך '+items.length;
+    $('fill').style.width=(items.length?100*done.length/items.length:0)+'%';
+    $('hint').textContent=!items.length?'דבר אחד בכל פעם.':!open.length?'זהו, הכל מסומן!':
+      open.length===1?'נשארה רק אחת.':done.length?'כבר התחלת, וזה הכי קשה.':'מתחילות עם דבר אחד קטן.';
+    if ($('find').open) search();
+  }
+
+
+  function search() {
+    const q=$('query').value.trim().toLocaleLowerCase();
+    const matches = (list,kind) => list.filter(t=>t.text.toLocaleLowerCase().includes(q)).map(t=>{
+      const info=kind==='shop'?'לקנות':kind==='rec'?'קבועות':formatCalendarDate(t.scheduleDate||t.doneAt||today,false);
+      return '<button data-found="'+esc(t.id)+'" data-kind="'+kind+'">'+esc(t.text)+'<small>'+esc(info)+'</small></button>';
+    }).join('');
+    $('results').innerHTML=matches(tasks,'tasks')+matches(shoppingItems,'shop')+matches(recurringTasks,'rec')||'אין תוצאות';
+  }
+  function showResult(d) {
+    const list=d.kind==='rec'?recurringTasks:d.kind==='shop'?shoppingItems:tasks;
+    const t=list.find(t=>t.id===d.found);
+    if(!t) return search();
+    $('find').close();
+    if(d.kind==='rec') { openRecurringForm('edit',t); return; }
+    goTo(t.done?t.doneAt||today:t.scheduleDate||today,d.kind==='shop'?1:0);
+    openViewTaskDialog(t);
+  }
+  $('search').onclick=()=>{
+    $('query').value='';search();$('find').showModal();$('query').focus();
+  };
+  $('query').oninput=search;
+  root.querySelector('.close').onclick=()=>$('find').close();
+  $('today').onclick=()=>goTo(todayKey());
+  $('backup').onclick=openBackupDialog;
+  $('cloud').onclick=()=>document.getElementById('syncButton').click();
+  $('monthTitle').onclick=()=>{
+    calendarCursor = new Date(calendar.getFullYear(),calendar.getMonth(),1);
+    selectedCalendarDate = selected;
+    futureViewMode = 'calendar';
+    openFutureDialog();
+  };
+  $('order').onclick=()=>{sorting=!sorting;render()};
+  $('doneToggle').onclick=()=>{expanded=!expanded;render()};
+  $('clear').onclick=clearDoneItems;
+  $('add').onclick=()=>{
+    if(view===3) goTo(today);
+    openTaskDialog('add');
+    if(!isShoppingMode()&&selected!==today)
+      setSelectedSchedule({scheduleMode:'exact',scheduleDate:selected,scheduleRevealDays:0});
+  };
+  function canSwap(i,j) {
+    const a=visibleOpen[i],b=visibleOpen[j];
+    return view!==4&&!!a&&!!b&&getTaskOrderGroup(a)===getTaskOrderGroup(b);
+  }
+  function reorder(from,to) {
+    if(!canSwap(from,to)||from===to) return;
+    const ids = visibleOpen.map(t=>t.id);
+    const slots=new Set(ids);
+    const items=currentItems(), records = new Map(items.map(t=>[t.id,t]));
+    if(ids.some(id=>!records.has(id))) return;
+    ids.splice(to,0,ids.splice(from,1)[0]);
+    let n=0;
+    setCurrentItems(items.map(t=>slots.has(t.id)?records.get(ids[n++]):t));
+    renderTasks();
+  }
+  root.addEventListener('click',event=>{
+    const el=event.target.closest('button,[data-day],[data-edit]');
+    if(!el) return;
+    const d=el.dataset;
+    if(d.day) goTo(d.day);
+    if(d.nav!==undefined) {
+      if(d.nav==='2') openRecurringDialog();
+      else goTo(selected,Number(d.nav));
+    }
+    if(d.w) goTo(addDays(selected,7*Number(d.w)),view===4?4:0);
+    if(d.m) {
+      calendar=new Date(calendar.getFullYear(),calendar.getMonth()+Number(d.m),1,12);
+      renderMonth();
+    }
+    if(d.check&&findItem(d.check)) toggleDone(d.check);
+    if(d.star&&findItem(d.star)) setHeadTask(d.star,true);
+    if(d.edit&&findItem(d.edit)) openViewTaskDialog(findItem(d.edit));
+    if(d.found) showResult(d);
+    if(d.up||d.down) {
+      const i=visibleOpen.findIndex(t=>t.id===(d.up||d.down));
+      reorder(i,i+(d.up?-1:1));
+    }
+  });
+  root.addEventListener('keydown',event=>{
+    if(event.target.matches('.day')&&['Enter',' '].includes(event.key)){
+      event.preventDefault();goTo(event.target.dataset.day);
+    }
+  });
+  // Do not reconstruct the list mid-drag. Work on the latest record by ID,
+  // retaining its clock, advance notice and the length of a multi-day task.
+  function moveDay(id,key,source) {
+    const t=tasks.find(t=>t.id===id);
+    if(!t||t.done||source===key) return;
+    const mode=isRangeTask(t)?'range':t.scheduleMode==='from'?'from':'exact';
+    const end=mode==='range'?addDays(key,daysBetweenKeys(t.scheduleDate,t.scheduleEndDate)):null;
+    if(end&&end<today) {showToast('בחרי טווח שמסתיים היום או בהמשך.');return;}
+    // Calendar cells contain tasks even while the shopping list is selected.
+    if (isShoppingMode()) goTo(key);
+    updateTask(id,t.text,{mode,date:key,endDate:end,time:t.scheduleTime,revealDays:t.scheduleRevealDays});
+    showToast('המטלה עברה ליום '+dayName(key)+' · '+formatCalendarDate(key,false));
+  }
+  function cleanTargets() {
+    root.querySelectorAll('.over,.drop,.dropAfter').forEach(el=>el.classList.remove('over','drop','dropAfter'));
+  }
+  function finishDrag(){
+    dragging=null;cleanTargets();root.querySelector('.dragging')?.classList.remove('dragging');
+    refresh();
+  }
+  root.addEventListener('dragstart',e=>{
+    const item=e.target.closest('[data-item],[data-task]');
+    if(!item||item.draggable!==true) return;
+    const id=item.dataset.task||item.dataset.item;
+    const day=item.closest('.day')?.dataset.day;
+    const t=day?tasks.find(t=>t.id===id):findItem(id);
+    if(!t||t.done){e.preventDefault();return;}
+    dragging={id,day:day||((view===0&&belongs(t,selected))?selected:t.scheduleDate||today),
+      shopping:!day&&isShoppingMode(),fromWeek:!!day};
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',id);
+    item.classList.add('dragging');
+  });
+  root.addEventListener('dragover',e=>{
+    if(!dragging) return;
+    cleanTargets();
+    const dest=e.target.closest('[data-day],.row');
+    if(!dest) return;
+    if(dest.dataset.day && !dragging.shopping) dest.classList.add('over');
+    else if(dest.dataset.item && !dragging.fromWeek){
+      const from=visibleOpen.findIndex(t=>t.id===dragging.id);
+      const to=visibleOpen.findIndex(t=>t.id===dest.dataset.item);
+      if(!canSwap(from,to)||from===to) return;
+      dest.classList.add(from<to?'dropAfter':'drop');
+    } else return;
+    e.preventDefault();
+  });
+  root.addEventListener('drop',e=>{
+    if(!dragging) return;
+    e.preventDefault();
+    const dest=e.target.closest('[data-day],.row');
+    const drag=dragging;
+    finishDrag();
+    if(!dest) return;
+    if(dest.dataset.day && !drag.shopping) moveDay(drag.id,dest.dataset.day,drag.day);
+    else if(dest.dataset.item && !drag.fromWeek)
+      reorder(visibleOpen.findIndex(t=>t.id===drag.id),visibleOpen.findIndex(t=>t.id===dest.dataset.item));
+  });
+  root.addEventListener('dragend',finishDrag);
+
+  function syncStatus(){
+    const label=document.getElementById('syncLabel').textContent;
+    $('status').textContent=label;
+    $('cloud').setAttribute('aria-label','חיבור וסנכרון · '+label);
+    $('cloud').dataset.state=document.getElementById('syncStrip').dataset.state||'';
+  }
+  function refresh(){
+    if(!active()||dragging) return;
+    const state=JSON.stringify([todayKey(),activeList,tasks,shoppingItems,recurringTasks]);
+    if(state===lastData) return;
+    lastData=state;
+    render();
+  }
+  function layout(){
+    if(!wide.matches){
+      if($('find').open) $('find').close();
+      host.hidden=true;shell.hidden=false;dragging=null;
+      return;
+    }
+    render();syncStatus();
+    shell.hidden=true;host.hidden=false;
+  }
+  sheet.onload=()=>{
+    layout();
+    wide.addEventListener('change',layout);
+    window.addEventListener('shimi-rendered',refresh);
+    new MutationObserver(syncStatus).observe(document.getElementById('syncStrip'),
+      {subtree:true,childList:true,attributes:true,characterData:true});
+  };
+  root.prepend(sheet);
+  shell.after(host);
+})();
+

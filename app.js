@@ -792,7 +792,7 @@ function renderSuggestions() {
   });
 }
 
-function setHeadTask(id) {
+function setHeadTask(id, multiple = false) {
   if (isShoppingMode()) {
     const selected = shoppingItems.find(item => item.id === id);
     const nextActive = selected ? !selected.onHead : false;
@@ -813,12 +813,10 @@ function setHeadTask(id) {
     return;
   }
 
-  const selected = tasks.find(task => task.id === id);
-  const nextActive = selected ? !selected.onHead : false;
-  tasks = tasks.map(task => ({
-    ...task,
-    onHead: task.id === id ? nextActive : false
-  }));
+  // Preserve the phone's single priority unless the list already has multiple stars.
+  const keepOthers = multiple || tasks.filter(task => task.onHead).length > 1;
+  tasks = tasks.map(task => task.id === id ? { ...task, onHead: !task.onHead } :
+    keepOthers || !task.onHead ? task : { ...task, onHead: false });
 
   // In the tasks tab, "על הראש" is only a separate note at the top.
   // The original task keeps its exact position in the list.
@@ -1850,6 +1848,7 @@ function renderTasks() {
 
     taskList.appendChild(doneBlock);
   }
+  window.dispatchEvent(new Event("shimi-rendered"));
 }
 
 function renderRecurringTasks() {
