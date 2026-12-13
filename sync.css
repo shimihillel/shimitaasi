@@ -9,6 +9,11 @@
 #syncDialog p { line-height:1.6; }
 #syncDialog input { width:100%; box-sizing:border-box; padding:12px; border:1px solid #c7bfcd; border-radius:10px; font:inherit; background:#fffdf8; }
 #syncDialog form { display:grid; gap:10px; }
+#syncDialog summary { cursor:pointer; color:#5e486f; font-weight:700; padding:12px 0; }
+#syncDialog input { min-width:0; font-size:16px; }
+#syncDialog :is(form, details, section) { min-width:0; }
+#syncPasswordMessage:not(:empty) { padding:10px 0; font-weight:600; }
+#syncPasswordSetup { margin-bottom:12px; }
 #syncDialog [hidden] { display:none !important; }
 #syncDialog button { white-space:normal; }
 #syncAccount { overflow-wrap:anywhere; }

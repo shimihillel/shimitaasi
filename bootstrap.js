@@ -5,7 +5,7 @@
     const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
   });
   const start = async () => {
-    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=31', 'sync-store.js?v=31', 'progress.js?v=30.4', 'app.js?v=31', 'calendar-swipe.js?v=27.1', 'reorder.js?v=30.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0', 'sync.js?v=31']) {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=31.1', 'sync-store.js?v=31', 'progress.js?v=30.4', 'app.js?v=31', 'calendar-swipe.js?v=27.1', 'reorder.js?v=30.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0', 'sync.js?v=31.1']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
         script.onload = resolve; script.onerror = reject; document.body.append(script);

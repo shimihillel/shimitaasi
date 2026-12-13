@@ -4,7 +4,18 @@
   'use strict';
   const lists = ['tasks', 'shoppingItems', 'recurringTasks'];
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // JSONB may reorder object keys. Only the order of array entries matters.
+  function equal(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) || Array.isArray(b)) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+        a.every((item, i) => equal(item, b[i]));
+    }
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every(k => Object.prototype.hasOwnProperty.call(b, k) && equal(a[k], b[k]));
+  }
   const empty = () => ({ tasks: [], shoppingItems: [], recurringTasks: [], suggestions: {} });
   function validate(data) {
     if (!data || typeof data !== 'object') throw new Error('Invalid snapshot');

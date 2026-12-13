@@ -14,6 +14,7 @@
   function details() {
     const state = S.read();
     $('syncAccount').textContent = user?.email || '';
+    $('syncUsername').value = user?.email || '';
     $('syncLogin').hidden = !!user || !config?.enabled;
     $('syncConnected').hidden = !user;
     $('syncActivate').hidden = !user || !!state.owner;
@@ -107,16 +108,60 @@
     S.bind(user.id); details(); schedule(0);
   });
   $('syncNow').addEventListener('click', () => synchronize());
+  function clearPasswords() {
+    $('syncPassword').value = '';
+    $('syncPasswordForm').reset();
+    $('syncPasswordSetup').open = false;
+    $('syncPasswordMessage').textContent = '';
+  }
+  $('syncDialog').addEventListener('close', clearPasswords);
+  $('syncPasswordForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!client || !user) return;
+    const result = $('syncPasswordMessage'), button = $('syncSavePassword');
+    const password = $('syncNewPassword').value;
+    if (password.length < 12 || password !== $('syncRepeatPassword').value) {
+      result.textContent = 'הקלידי את אותה סיסמה בשני השדות, לפחות 12 תווים.';
+      return;
+    }
+    button.disabled = true;
+    result.textContent = 'שומרת…';
+    try {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      result.textContent = 'הסיסמה נשמרה. עכשיו אפשר להיכנס בטלפון עם אותה כתובת מייל וסיסמה.';
+    } catch (error) {
+      result.textContent = error?.code === 'weak_password' ? 'בחרי סיסמה חזקה יותר ונסי שוב.'
+        : 'שמירת הסיסמה לא הצליחה. בדקי את החיבור ונסי שוב.';
+    } finally { $('syncPasswordForm').reset(); button.disabled = false; }
+  });
   $('syncEmailForm').addEventListener('submit', async event => {
     event.preventDefault(); if (!client) return;
-    const button = $('syncSendCode'); button.disabled = true;
+    const button = $('syncSendCode'), login = $('syncPasswordLogin');
+    if (button.disabled || login.disabled) return;
+    button.disabled = login.disabled = true;
+    if (event.submitter !== button) {
+      try {
+        if (!$('syncPassword').value) { message('הקלידי את הסיסמה שבחרת באפליקציה או בקשי קישור כניסה.'); return; }
+        const { error } = await client.auth.signInWithPassword({ email: $('syncEmail').value.trim(), password: $('syncPassword').value });
+        if (error) throw error;
+        message('התחברת. בחיבור הראשון הורידי גיבוי ואז הפעילי את הסנכרון.');
+      } catch { message('לא הצלחנו להתחבר. בדקי את כתובת המייל ואת הסיסמה של האפליקציה.'); }
+      finally { $('syncPassword').value = ''; button.disabled = login.disabled = false; }
+      return;
+    }
+    $('syncPassword').value = '';
     try {
       const { error } = await client.auth.signInWithOtp({ email: $('syncEmail').value.trim(), options: { shouldCreateUser: true, emailRedirectTo: 'https://shimihillel.github.io/shimitaasi/' } });
       if (error) throw error;
-      $('syncCodeForm').hidden = false;
-      message('נשלח קישור כניסה למייל. אפשר לפתוח אותו, או להעתיק אותו לכאן כדי להתחבר באפליקציה שבטלפון.');
-    } catch { message('לא הצלחנו לשלוח קישור. בדקי את הכתובת ונסי שוב בעוד דקה.'); }
-    finally { button.disabled = false; }
+      $('syncPaste').open = true;
+      message('שלחנו מייל. העתיקי את הקישור בלי לפתוח אותו והדביקי אותו כאן.');
+    } catch (error) {
+      message(error?.code === 'over_email_send_rate_limit'
+        ? 'הגענו למגבלת שליחת המיילים לשעה זו. אם יש לך קישור שעדיין לא נפתח, הדביקי אותו כאן. אחרת נסי שוב בעוד שעה.'
+        : 'לא הצלחנו לשלוח קישור. בדקי את הכתובת ונסי שוב בעוד דקה.');
+    }
+    finally { button.disabled = login.disabled = false; }
   });
   $('syncCodeForm').addEventListener('submit', async event => {
     event.preventDefault(); if (!client) return;
@@ -145,7 +190,7 @@
   client = supabase.createClient(config.url, config.publishableKey, { auth: { storageKey: 'shimi-taasi-auth-v1', detectSessionInUrl: true } });
   client.auth.onAuthStateChange((_event, session) => {
     // Do not await another auth call inside Supabase's auth callback.
-    if (user?.id !== session?.user?.id) generation++;
+    if (user?.id !== session?.user?.id) { generation++; clearPasswords(); }
     user = session?.user || null;
     setTimeout(() => {
       details();

@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="playful.css?v=29" />
   <link rel="stylesheet" href="reorder.css?v=30.3" />
   <link rel="stylesheet" href="today.css?v=30.4.1" />
-  <link rel="stylesheet" href="sync.css?v=31" />
+  <link rel="stylesheet" href="sync.css?v=31.1" />
 </head>
 <body class="soft-premium">
   <main class="app-shell" aria-live="polite">
@@ -322,20 +322,38 @@
         <button id="syncRecoveryBackup" class="secondary-button" type="button">הורדת עותק שחזור עדכני</button>
       </div>
       <section id="syncLogin">
-        <form id="syncEmailForm">
+        <form id="syncEmailForm" method="post">
           <label for="syncEmail">כתובת המייל שלך</label>
-          <input id="syncEmail" type="email" dir="ltr" autocomplete="email" required />
-          <button id="syncSendCode" class="save-button" type="submit">שלחי לי קישור כניסה</button>
+          <input id="syncEmail" type="email" dir="ltr" autocomplete="username" required />
+          <label for="syncPassword">סיסמה לאפליקציה</label>
+          <input id="syncPassword" type="password" dir="ltr" autocomplete="current-password" />
+          <button id="syncPasswordLogin" class="save-button" type="submit">כניסה עם סיסמה</button>
+          <button id="syncSendCode" class="secondary-button" type="submit">שלחי לי קישור כניסה</button>
         </form>
-        <form id="syncCodeForm" hidden>
+        <details id="syncPaste">
+          <summary>כבר יש לי קישור כניסה</summary>
+          <form id="syncCodeForm">
           <label for="syncCode">קישור הכניסה מהמייל</label>
-          <p>בטלפון: לחצי לחיצה ארוכה על הכפתור במייל, בחרי ״העתקת קישור״ והדביקי כאן. כך תתחברי בתוך האפליקציה שבה נמצאות המשימות.</p>
+          <p>כבר קיבלת מייל? העתיקי את כתובת הקישור מהכפתור Sign in במייל האחרון והדביקי כאן. אל תפתחי את הקישור בדפדפן, כי הוא תקף לשימוש אחד בלבד.</p>
           <input id="syncCode" type="url" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://…" required />
           <button id="syncVerify" class="save-button" type="submit">כניסה עם הקישור</button>
-        </form>
+          </form>
+        </details>
       </section>
       <section id="syncConnected" hidden>
         <p id="syncAccount" dir="ltr"></p>
+        <details id="syncPasswordSetup">
+          <summary>הגדרת סיסמה לאפליקציה</summary>
+          <form id="syncPasswordForm" method="post">
+            <input id="syncUsername" type="email" autocomplete="username" hidden readonly />
+            <label for="syncNewPassword">סיסמה חדשה לאפליקציה בלבד (לפחות 12 תווים)</label>
+            <input id="syncNewPassword" type="password" autocomplete="new-password" dir="ltr" minlength="12" required />
+            <label for="syncRepeatPassword">הקלידי אותה שוב</label>
+            <input id="syncRepeatPassword" type="password" autocomplete="new-password" dir="ltr" minlength="12" required />
+            <button id="syncSavePassword" type="submit" class="save-button">שמירת סיסמה</button>
+          </form>
+          <p id="syncPasswordMessage" role="status"></p>
+        </details>
         <div class="sync-actions">
           <button id="syncActivate" class="save-button" type="button">הפעלת הסנכרון ושמירת המשימות</button>
           <button id="syncNow" class="secondary-button" type="button">סנכרון עכשיו</button>
@@ -353,6 +371,6 @@
       <p id="syncMessage" role="status"></p>
     </div>
   </dialog>
-  <script src="bootstrap.js?v=31"></script>
+  <script src="bootstrap.js?v=31.1"></script>
 </body>
 </html>
