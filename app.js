@@ -1,3 +1,4 @@
+if (!window.ShimiStore?.ready) throw new Error("Data safety check failed");
 const STORAGE_KEY = "shimi-taasi-tasks-v1";
 const SHOPPING_STORAGE_KEY = "shimi-taasi-shopping-v1";
 const RECURRING_STORAGE_KEY = "shimi-taasi-recurring-v1";
@@ -355,15 +356,15 @@ function loadTasks() {
 }
 
 function saveTasks() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  tasks = ShimiStore.save("tasks", tasks);
 }
 
 function saveShoppingItems() {
-  localStorage.setItem(SHOPPING_STORAGE_KEY, JSON.stringify(shoppingItems));
+  shoppingItems = ShimiStore.save("shoppingItems", shoppingItems);
 }
 
 function saveRecurringTasks() {
-  localStorage.setItem(RECURRING_STORAGE_KEY, JSON.stringify(recurringTasks));
+  recurringTasks = ShimiStore.save("recurringTasks", recurringTasks);
 }
 
 function removeOldDoneTasks() {
@@ -634,7 +635,7 @@ function generateDueRecurringTasks() {
     if (hasOpenRecurringInstance(recurring.id)) return recurring;
 
     tasks.unshift({
-      id: `task-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+      id: `recurring-${recurring.id}-${today}`,
       text: recurring.text,
       createdAt: today,
       done: false,
@@ -746,7 +747,7 @@ function normalizeSuggestion(text) {
 }
 
 function saveSuggestions() {
-  localStorage.setItem(SUGGESTIONS_STORAGE_KEY, JSON.stringify(suggestionCounts));
+  suggestionCounts = ShimiStore.save("suggestions", suggestionCounts);
 }
 
 function recordSuggestion(text) {
@@ -2129,3 +2130,14 @@ function scheduleNewDay() {
 scheduleNewDay();
 window.addEventListener("pageshow", refreshDay);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDay(); });
+
+// Cloud applies never rerun startup cleanup. They refresh all visible lists.
+window.addEventListener("shimi-data-changed", () => {
+  const data = ShimiStore.refresh();
+  tasks = data.tasks; shoppingItems = data.shoppingItems;
+  recurringTasks = normalizeRecurringPins(data.recurringTasks);
+  suggestionCounts = data.suggestions;
+  renderTasks();
+  if (recurringDialog.open) renderRecurringTasks();
+  if (futureDialog.open) renderFutureList();
+});

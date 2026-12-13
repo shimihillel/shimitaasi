@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="שימי, תעשי" />
   <title>שימי, תעשי</title>
-  <!-- app-version: v30.5 -->
+  <!-- app-version: v31.0 -->
   <link rel="manifest" href="manifest.json?v=29.1" />
   <link rel="apple-touch-icon" href="icons/icon-v29-180.png" />
   <link rel="icon" href="icons/icon-v29-32.png" />
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="playful.css?v=29" />
   <link rel="stylesheet" href="reorder.css?v=30.3" />
   <link rel="stylesheet" href="today.css?v=30.4.1" />
+  <link rel="stylesheet" href="sync.css?v=31" />
 </head>
 <body class="soft-premium">
   <main class="app-shell" aria-live="polite">
@@ -32,6 +33,7 @@
         <h1 id="appTitle">שימי, תעשי</h1>
         <div class="marker-line" aria-hidden="true"></div>
         <p id="appSubtitle">מה עכשיו?</p>
+        <div id="syncStrip" class="sync-strip" role="status"><span class="sync-dot" aria-hidden="true"></span><span id="syncLabel">שמירה במכשיר</span><button id="syncButton" type="button">חיבור וסנכרון</button></div>
         <div class="tabs" role="tablist" aria-label="בחירת רשימה">
           <button id="tasksTab" class="tab-button active" type="button" role="tab" aria-selected="true">לעשות</button>
           <button id="shoppingTab" class="tab-button" type="button" role="tab" aria-selected="false">
@@ -309,9 +311,48 @@
     </div>
   </dialog>
 
-  <script src="progress.js?v=30.4"></script>
-  <script src="app.js?v=30.5"></script>
-  <script src="calendar-swipe.js?v=27.1"></script>
-  <script src="reorder.js?v=30.3"></script>
+  <dialog id="syncDialog" class="dialog small-dialog" aria-labelledby="syncTitle">
+    <div class="dialog-card">
+      <button id="closeSyncButton" class="icon-close" type="button" aria-label="סגירה">×</button>
+      <h2 id="syncTitle"><mark>אותה מחברת, בכל מכשיר</mark></h2>
+      <p>התחברי עם אותה כתובת מייל בטלפון ובמחשב. בחיבור הראשון המשימות הקיימות מצטרפות לענן.</p>
+      <p id="syncCounts"></p>
+      <div class="sync-actions">
+        <button id="syncOriginalBackup" class="secondary-button" type="button">הורדת הגיבוי המקורי</button>
+        <button id="syncRecoveryBackup" class="secondary-button" type="button">הורדת עותק שחזור עדכני</button>
+      </div>
+      <section id="syncLogin">
+        <form id="syncEmailForm">
+          <label for="syncEmail">כתובת המייל שלך</label>
+          <input id="syncEmail" type="email" dir="ltr" autocomplete="email" required />
+          <button id="syncSendCode" class="save-button" type="submit">שלחי לי קישור כניסה</button>
+        </form>
+        <form id="syncCodeForm" hidden>
+          <label for="syncCode">קישור הכניסה מהמייל</label>
+          <p>בטלפון: לחצי לחיצה ארוכה על הכפתור במייל, בחרי ״העתקת קישור״ והדביקי כאן. כך תתחברי בתוך האפליקציה שבה נמצאות המשימות.</p>
+          <input id="syncCode" type="url" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://…" required />
+          <button id="syncVerify" class="save-button" type="submit">כניסה עם הקישור</button>
+        </form>
+      </section>
+      <section id="syncConnected" hidden>
+        <p id="syncAccount" dir="ltr"></p>
+        <div class="sync-actions">
+          <button id="syncActivate" class="save-button" type="button">הפעלת הסנכרון ושמירת המשימות</button>
+          <button id="syncNow" class="secondary-button" type="button">סנכרון עכשיו</button>
+          <button id="syncSignOut" class="secondary-button" type="button">יציאה מהחשבון</button>
+        </div>
+      </section>
+      <section id="syncConflict" class="sync-conflict" hidden>
+        <p id="syncConflictText"></p>
+        <div id="syncConflictVersions"></div>
+        <div class="sync-actions">
+          <button id="syncKeepLocal" class="secondary-button" type="button">להעדיף את השינויים במכשיר הזה</button>
+          <button id="syncKeepRemote" class="secondary-button" type="button">להעדיף את השינויים מהמכשיר השני</button>
+        </div>
+      </section>
+      <p id="syncMessage" role="status"></p>
+    </div>
+  </dialog>
+  <script src="bootstrap.js?v=31"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+.sync-strip { display:flex; align-items:center; justify-content:center; gap:8px; margin:12px 0 0; font-size:12px; color:#575263; }
+.sync-strip button { font:inherit; color:inherit; background:none; border:0; text-decoration:underline; cursor:pointer; padding:8px; }
+.sync-dot { width:7px; height:7px; border-radius:50%; background:#b8afc7; flex-shrink:0; }
+.sync-strip[data-state="ok"] .sync-dot { background:#568b70; }
+.sync-strip[data-state="error"] .sync-dot { background:#b45d47; }
+#syncDialog { max-width: min(480px, calc(100vw - 24px)); }
+#syncDialog .dialog-card { display:grid; gap:14px; }
+#syncDialog h2, #syncDialog p { margin:0; }
+#syncDialog p { line-height:1.6; }
+#syncDialog input { width:100%; box-sizing:border-box; padding:12px; border:1px solid #c7bfcd; border-radius:10px; font:inherit; background:#fffdf8; }
+#syncDialog form { display:grid; gap:10px; }
+#syncDialog [hidden] { display:none !important; }
+#syncDialog button { white-space:normal; }
+#syncAccount { overflow-wrap:anywhere; }
+.sync-actions { display:flex; flex-wrap:wrap; gap:8px; }
+#syncMessage { font-size:14px; min-height:22px; }
+.sync-conflict { padding:12px; background:#f3ece0; border-radius:12px; }

@@ -1,0 +1,43 @@
+/* Keep one editor per browser storage area. Separate devices remain independent.
+   This prevents two tabs from concurrently writing the local migration journal. */
+(async function () {
+  const load = src => new Promise((resolve, reject) => {
+    const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
+  });
+  const start = async () => {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=31', 'sync-store.js?v=31', 'progress.js?v=30.4', 'app.js?v=31', 'calendar-swipe.js?v=27.1', 'reorder.js?v=30.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0', 'sync.js?v=31']) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script'); script.src = src;
+        script.onload = resolve; script.onerror = reject; document.body.append(script);
+      });
+      if (window.ShimiStore && !ShimiStore.ready) return;
+    }
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  };
+  const notice = text => {
+    document.querySelector('.app-shell').hidden = true;
+    const card = document.createElement('section');
+    card.style.cssText = 'direction:rtl;max-width:440px;margin:15vh auto;padding:24px;font:20px sans-serif;line-height:1.7';
+    const p = document.createElement('p'); p.textContent = text;
+    const button = document.createElement('button'); button.textContent = 'ניסיון נוסף'; button.onclick = () => location.reload();
+    card.append(p, button); document.body.append(card);
+  };
+  try {
+    if (navigator.locks) {
+      await navigator.locks.request('shimi-editor-v31', { ifAvailable: true }, async lock => {
+        if (!lock) {
+          if (/(?:access_token|error_description)=/.test(location.hash)) {
+            await load('sync-config.js?v=31'); await load('vendor/supabase.js?v=2.120.0'); await load('auth-callback.js?v=31');
+          } else notice('המחברת כבר פתוחה בחלון אחר במחשב הזה. המשיכי שם, או סגרי אותו ולחצי על ניסיון נוסף.');
+          return;
+        }
+        await start();
+        await new Promise(() => {}); // Released automatically when the document closes.
+      });
+    } else {
+      notice('כדי לשמור על המשימות בזמן הסנכרון, פתחי את האפליקציה בגרסה עדכנית של Safari או Chrome. הנתונים הקיימים לא שונו.');
+    }
+  } catch { notice('לא הצלחנו לטעון את האפליקציה. הנתונים נשארו במכשיר. בדקי את החיבור ונסי שוב.'); }
+})();
