@@ -17,7 +17,7 @@
     const desktop = () => {
       if (!wide.matches) return;
       wide.removeEventListener('change', desktop);
-      load('desktop.js?v=32').catch(() => {});
+      load('desktop.js?v=32.1').catch(() => {});
     };
     wide.addEventListener('change', desktop);
     desktop();

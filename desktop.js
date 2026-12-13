@@ -22,10 +22,13 @@
 </div>
 </aside>
 <main>
-<header class="top"><div><div class="title"><h1>השבוע שלי<svg class="brush" viewBox="0 0 200 20" preserveAspectRatio="none"><path fill="#d8c4fa" d="M2 7 190 1l-1 3 10 2-3 8L5 19l2-3-7-2Z"/></svg></h1>
+<header class="top"><div><div class="title"><h1><span id="title">השבוע שלי</span><svg class="brush" viewBox="0 0 200 20" preserveAspectRatio="none"><path fill="#d8c4fa" d="M2 7 190 1l-1 3 10 2-3 8L5 19l2-3-7-2Z"/></svg></h1>
 <svg class="heart" viewBox="0 0 55 50" fill="none" stroke="#423650" stroke-linejoin="round" stroke-linecap="round"><path d="M31 43C17 36 3 27 5 17 6 7 20 7 25 19 25 7 37 1 43 10 49 19 40 31 31 43Z" fill="#eedffd" stroke-width="2.6"/><path d="m10 5-2-4M3 10l-3-2M48 25l5 1m-7 4 4 3" stroke-width="2.2"/></svg></div>
 <div class="datebar"><button data-w="-1" class="arrow" aria-label="שבוע קודם" data-i="right"></button><bdi id="range"></bdi><button class="arrow" data-w="1" aria-label="שבוע הבא" data-i="left"></button><button class="today" id="today">היום</button></div></div>
-<div class="tools"><button class="add" id="add"><span data-i="plus"></span><span id="addLabel">עוד מטלה</span></button><button class="search" id="search" aria-label="חיפוש" data-i="search"></button></div></header>
+<div class="tools">
+<button id="calendarToggle" aria-controls="planner"><span data-i="cal"></span>יומן בלבד</button>
+<button class="add" id="add"><span data-i="plus"></span><span id="addLabel">עוד מטלה</span></button><button class="search" id="search" aria-label="חיפוש" data-i="search"></button></div></header>
+<section id="planner" aria-label="היומן שלי" hidden></section>
 <section id="week" class="week" aria-label="השבוע שלי"></section>
 <div class="bottom">
 <section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="quiet" id="order"></button></div>
@@ -46,10 +49,12 @@
 </div></div>
 </main></div>
 <dialog id="find" aria-label="חיפוש במחברת"><div class="spread"><h2>חיפוש במחברת</h2><button class="close" aria-label="סגירה">×</button></div><br><input autocomplete="off" aria-label="חיפוש במחברת" id="query" placeholder="מה לחפש?"><div class="results" id="results"></div></dialog>
+<dialog id="agenda" aria-labelledby="agendaDate"><div class="spread"><h2 id="agendaDate"></h2><button class="close" id="closeAgenda" aria-label="סגירה">×</button></div>
+<div id="agendaItems" class="results"></div><button class="add" id="agendaAdd"><span data-i="plus"></span>עוד מטלה ליום הזה</button></dialog>
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=32';
+  sheet.href = 'desktop.css?v=32.1';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -91,6 +96,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   let today = todayKey(), selected = today, calendar = dateFromKey(today);
   let view = isShoppingMode() ? 1 : 0, expanded = false, sorting = false;
   let dragging = null, lastData = '', visibleOpen = [];
+  let returnTo = null, monthly = true;
+  const main = root.querySelector('main');
+  const periods = document.createElement('div');
+  periods.id='periods';
+  periods.hidden=true;
+  periods.innerHTML='<button data-period="month">חודש</button><button data-period="week">שבוע</button>';
+  $('today').after(periods);
+  $('range').setAttribute('aria-live','polite');
   const active = () => wide.matches && !host.hidden;
   const findItem = id => currentItems().find(t => t.id === id);
   const pendingFor = key => tasks.filter(t => !t.done && belongs(t,key));
@@ -124,11 +137,15 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     render();
     window.scrollTo(0,0);
   }
-  function renderMonth() {
+  function monthGrid(calendar) {
     const first = keyFromDate(new Date(calendar.getFullYear(),calendar.getMonth(),1,12));
     const start = firstOfWeek(first);
     const next = keyFromDate(new Date(calendar.getFullYear(),calendar.getMonth()+1,1,12));
     const days = Math.ceil(daysBetweenKeys(start,next)/7)*7;
+    return {start,days};
+  }
+  function renderMonth() {
+    const {start,days}=monthGrid(calendar);
     $('monthTitle').textContent = monthName(calendar);
     $('month').innerHTML = [...'אבגדהוש'].map(x=>'<span>'+x+'</span>').join('') +
       Array.from({length:days},(_,k)=>{
@@ -138,11 +155,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
           (pendingFor(key).length?'busy':'')+'">'+d.getDate()+'</button>';
       }).join('');
   }
-  function renderWeek(first) {
+  function renderRange(first) {
     const a = dateFromKey(first), b = dateFromKey(addDays(first,6));
     $('range').innerHTML = a.getMonth()===b.getMonth()
       ? '<bdi dir="ltr">'+a.getDate()+'–'+b.getDate()+'</bdi> ב'+monthName(b)
       : a.getDate()+' ב'+months[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' – '+b.getDate()+' ב'+monthName(b);
+  }
+  function renderWeek(first) {
+    renderRange(first);
     $('week').innerHTML = weekdayLabels.map((name,k)=>{
       const key = addDays(first,k);
       const rows = pendingFor(key);
@@ -158,6 +178,75 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
         (more>0?'<span class="other">ועוד '+(more===1?'אחת':more)+'</span>':!rows.length?
           (k===6?sprig:'<div class="free">יום פנוי</div>'):'')+'</div>';
     }).join('');
+  }
+  function setPlanner(open, restore=true) {
+    if (open===!!returnTo) return;
+    if (open) {
+      returnTo={selected,calendar,view,sorting,expanded};
+      monthly=true;
+      calendar=dateFromKey(selected);
+      view=0;
+      expanded=sorting=false;
+    } else {
+      if ($('agenda').open) $('agenda').close();
+      if (restore) ({selected,calendar,view,sorting,expanded}=returnTo);
+      returnTo=null;
+    }
+    main.classList.toggle('calendarOnly',open);
+    $('planner').hidden=!open;
+    $('week').hidden=root.querySelector('.bottom').hidden=open;
+    $('periods').hidden=!open;
+    $('title').textContent=open?'היומן שלי':'השבוע שלי';
+    $('calendarToggle').innerHTML=open?icon('right')+'חזרה לתצוגה הרגילה':icon('cal')+'יומן בלבד';
+    if (isShoppingMode()!==(view===1)) switchList(view===1?'shopping':'tasks');
+    render();
+    window.scrollTo(0,0);
+  }
+  $('calendarToggle').onclick=()=>setPlanner(!returnTo);
+  function stepPeriod(delta) {
+    if (!returnTo || !monthly) return goTo(addDays(selected,7*delta),view===4?4:0);
+    const d=dateFromKey(selected);
+    const last=new Date(d.getFullYear(),d.getMonth()+delta+1,0,12);
+    last.setDate(Math.min(last.getDate(),d.getDate()));
+    goTo(keyFromDate(last));
+  }
+  function scheduled(key) {
+    return pendingFor(key).sort((a,b)=>(a.scheduleTime||'99').localeCompare(b.scheduleTime||'99'));
+  }
+  function chip(t,detail=false) {
+    const tone=t.onHead?'gold':t.recurringId?'mint':isRangeTask(t)?'rose':t.scheduleTime?'violet':'mint';
+    const label=(t.scheduleTime?t.scheduleTime+' · ':'')+t.text;
+    return '<button class="chip '+tone+'" data-task="'+esc(t.id)+'" draggable="'+!detail+'" title="'+esc(label)+'">'+
+      (t.scheduleTime?'<bdi dir="ltr">'+esc(t.scheduleTime)+'</bdi>':'')+
+      '<span>'+esc(t.text)+'</span></button>';
+  }
+  function renderAgenda() {
+    $('agendaDate').textContent=formatCalendarDate(selected);
+    $('agendaItems').innerHTML=scheduled(selected).map(t=>chip(t,true)).join('')||'<p>אין משימות ליום הזה.</p>';
+  }
+  function renderPlanner(first) {
+    const date=dateFromKey(selected);
+    const {start,days}=monthly?monthGrid(date):{start:first,days:7};
+    if (monthly) $('range').textContent=monthName(date);
+    else renderRange(first);
+    $('periods').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(monthly===(b.dataset.period==='month'))));
+    const grid=$('planner');
+    grid.classList.toggle('fullWeek',!monthly);
+    grid.classList.toggle('sixWeeks',days===42);
+    grid.style.setProperty('--weeks',days/7);
+    grid.innerHTML=weekdayLabels.map(name=>'<div class="weekday">'+name+'</div>').join('')+
+      Array.from({length:days},(_,k)=>{
+        const key=addDays(start,k), d=dateFromKey(key), rows=scheduled(key);
+        const off=monthly&&d.getMonth()!==date.getMonth();
+        const limit=monthly?2:rows.length;
+        const more=rows.length-limit;
+        return '<div class="cell'+(key===selected?' picked':'')+(off?' outside':'')+'" data-day="'+key+'">'+
+          '<button class="dateNumber" data-agenda="'+key+'" aria-label="'+esc(formatCalendarDate(key))+'"'+
+          (key===today?' aria-current="date"':'')+'><strong>'+d.getDate()+(key===today?circle:'')+'</strong>'+icon('plus')+'</button>'+
+          rows.slice(0,limit).map(t=>chip(t)).join('')+
+          (more>0?'<button class="more" data-agenda="'+key+'">ועוד '+(more===1?'אחת':more)+'</button>':'')+'</div>';
+      }).join('');
+    if ($('agenda').open) renderAgenda();
   }
   function describe(t) {
     if (isRangeTask(t)) return formatDateRange(t);
@@ -203,9 +292,17 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     visibleOpen=view===4 ? open : sortOpenItems(open);
     const reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
     $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
-      '" class="'+(view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
+      '" class="'+(!returnTo&&view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
       (i===4?'':'<small>'+all[i].filter(t=>!t.done).length+'</small>')+'</button>').join('');
     renderMonth();
+    root.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-label',
+      (returnTo&&monthly?'חודש':'שבוע')+(b.dataset.w==='1'?' הבא':' קודם')));
+    if (returnTo) {
+      $('addLabel').textContent='עוד מטלה';
+      renderPlanner(first);
+      if ($('find').open) search();
+      return;
+    }
     renderWeek(first);
     $('heading').textContent=view===0 ? (selected===today?'המשימות להיום':selected===tomorrowKey()?
       'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
@@ -251,6 +348,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(!t) return search();
     $('find').close();
     if(d.kind==='rec') { openRecurringForm('edit',t); return; }
+    if(d.kind==='shop'&&returnTo) setPlanner(false,false);
     goTo(t.done?t.doneAt||today:t.scheduleDate||today,d.kind==='shop'?1:0);
     openViewTaskDialog(t);
   }
@@ -260,9 +358,16 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   $('query').oninput=search;
   root.querySelector('.close').onclick=()=>$('find').close();
   $('today').onclick=()=>goTo(todayKey());
+  $('closeAgenda').onclick=()=>$('agenda').close();
+  $('agendaAdd').onclick=()=>{ $('agenda').close(); $('add').click(); };
+  $('agenda').onclose=()=>{
+    if(returnTo&&!document.querySelector('dialog[open]'))
+      $('planner').querySelector('[data-agenda="'+selected+'"]')?.focus({preventScroll:true});
+  };
   $('backup').onclick=openBackupDialog;
   $('cloud').onclick=()=>document.getElementById('syncButton').click();
   $('monthTitle').onclick=()=>{
+    if(returnTo) {monthly=true;goTo(keyFromDate(calendar));return;}
     calendarCursor = new Date(calendar.getFullYear(),calendar.getMonth(),1);
     selectedCalendarDate = selected;
     futureViewMode = 'calendar';
@@ -296,13 +401,33 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const el=event.target.closest('button,[data-day],[data-edit]');
     if(!el) return;
     const d=el.dataset;
+    if(d.period) {monthly=d.period==='month';render();return;}
+    if(d.task) {
+      const t=tasks.find(task=>task.id===d.task);
+      if($('agenda').open) $('agenda').close();
+      if(t) openViewTaskDialog(t);
+      return;
+    }
+    if(d.agenda||el.matches('.cell')) {
+      selected=d.agenda||d.day;
+      calendar=dateFromKey(selected);
+      render();
+      $('planner').querySelector('[data-agenda="'+selected+'"]')?.focus({preventScroll:true});
+      renderAgenda();
+      $('agenda').showModal();
+      return;
+    }
     if(d.day) goTo(d.day);
     if(d.nav!==undefined) {
       if(d.nav==='2') openRecurringDialog();
-      else goTo(selected,Number(d.nav));
+      else {
+        if(returnTo) setPlanner(false,false);
+        goTo(selected,Number(d.nav));
+      }
     }
-    if(d.w) goTo(addDays(selected,7*Number(d.w)),view===4?4:0);
+    if(d.w) stepPeriod(Number(d.w));
     if(d.m) {
+      if(returnTo) {monthly=true;stepPeriod(Number(d.m));return;}
       calendar=new Date(calendar.getFullYear(),calendar.getMonth()+Number(d.m),1,12);
       renderMonth();
     }
@@ -313,6 +438,11 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(d.up||d.down) {
       const i=visibleOpen.findIndex(t=>t.id===(d.up||d.down));
       reorder(i,i+(d.up?-1:1));
+    }
+  });
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&returnTo&&!root.querySelector('dialog[open]')&&!document.querySelector('dialog[open]')){
+      setPlanner(false);$('calendarToggle').focus();
     }
   });
   root.addEventListener('keydown',event=>{
@@ -344,7 +474,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const item=e.target.closest('[data-item],[data-task]');
     if(!item||item.draggable!==true) return;
     const id=item.dataset.task||item.dataset.item;
-    const day=item.closest('.day')?.dataset.day;
+    const day=item.closest('[data-day]')?.dataset.day;
     const t=day?tasks.find(t=>t.id===id):findItem(id);
     if(!t||t.done){e.preventDefault();return;}
     dragging={id,day:day||((view===0&&belongs(t,selected))?selected:t.scheduleDate||today),
@@ -396,6 +526,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   function layout(){
     if(!wide.matches){
       if($('find').open) $('find').close();
+      if(returnTo) setPlanner(false);
       host.hidden=true;shell.hidden=false;dragging=null;
       return;
     }
