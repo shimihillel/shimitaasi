@@ -176,7 +176,8 @@ aside {position:sticky; top:0; height:100dvh; overflow-y:auto; scrollbar-width:t
 #focusTime {font-size:14px;overflow-wrap:anywhere}
 .note .finish {flex:none}
 .note .spread {gap:8px}
-#later h3 {font-size:19px;margin-top:27px;margin-bottom:9px}
+#later .listhead {margin:23px 0 5px;gap:8px;flex-wrap:wrap}
+#later h3 {font-size:19px}
 #later .row {min-height:55px}
 #sortHelp {font-size:14px;color:var(--soft);margin-bottom:12px}
 .row .text span {white-space:pre-line;overflow-wrap:anywhere;min-width:0;max-width:100%}

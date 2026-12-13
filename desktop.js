@@ -32,7 +32,10 @@
 <section id="week" class="week" aria-label="השבוע שלי"></section>
 <div class="bottom">
 <section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="quiet" id="order"></button></div>
-<p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button><section id="later"></section></section>
+<p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button>
+<section id="later" aria-labelledby="laterTitle" hidden>
+<div class="between listhead"><h3 id="laterTitle">תזכורות להמשך</h3><button class="quiet" id="laterOrder" aria-controls="laterItems"></button></div>
+<div id="laterItems"></div></section></section>
 <div class="notes">
 <section class="note">
 <svg class="flash" viewBox="0 0 68 55" fill="none" stroke="#38303a" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M38 5Q36 24 20 27q17 0 19 20 2-18 18-21Q40 24 38 5Z" fill="#fffcef"/><path d="M15 3q-1 9-10 11 9 1 10 10 1-9 9-10-8-2-9-11Z" fill="#d8c4f8"/><path d="m54 37 6 4m-12 1 2 7M29 9l-3-5"/></svg>
@@ -54,7 +57,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=32.1';
+  sheet.href = 'desktop.css?v=32.2';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -95,7 +98,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   const firstOfWeek = key => addDays(key, -dateFromKey(key).getDay());
   let today = todayKey(), selected = today, calendar = dateFromKey(today);
   let view = isShoppingMode() ? 1 : 0, expanded = false, sorting = false;
-  let dragging = null, lastData = '', visibleOpen = [];
+  let dragging = null, lastData = '', visibleOpen = [], reminders = [];
   let returnTo = null, monthly = true;
   const main = root.querySelector('main');
   const periods = document.createElement('div');
@@ -261,14 +264,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     return (t.recurringId?icon('repeat'):'') + esc(describe(t)) +
       (t.scheduleTime?icon('clock')+'<bdi>'+esc(t.scheduleTime)+'</bdi>':'');
   }
-  function row(t, index, movable = false) {
+  function row(t, index, list) {
     const id = esc(t.id);
     const button = (attr, label, content, cls, disabled=false) =>
       '<button class="'+cls+'" '+attr+'="'+id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"'+
       (disabled?' disabled':'')+'>'+content+'</button>';
-    const handles = sorting && movable ? '<span class="drag">'+icon('grip')+'</span><span class="shift">'+
-      button('data-up','העלאה',icon('up'),'up',!canSwap(index,index-1))+
-      button('data-down','הורדה',icon('down'),'down',!canSwap(index,index+1))+'</span>':'';
+    const handles = sorting && list ? '<span class="drag">'+icon('grip')+'</span><span class="shift">'+
+      button('data-up','העלאה',icon('up'),'up',!canSwap(list,index,index-1))+
+      button('data-down','הורדה',icon('down'),'down',!canSwap(list,index,index+1))+'</span>':'';
     return '<div class="row '+(t.done?'done':'')+'" data-item="'+id+'" draggable="'+(!t.done)+'">'+handles+
       button('data-check',t.done?'ביטול סימון':'סמני שבוצע',t.done?icon('check'):'','box')+
       button('data-edit',t.text,'<span>'+esc(t.text)+(t.onHead&&!t.done?marker:'')+'</span>','text')+
@@ -290,7 +293,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const done=items.filter(t=>t.done);
     const open=items.filter(t=>!t.done);
     visibleOpen=view===4 ? open : sortOpenItems(open);
-    const reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
+    reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
     $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
       '" class="'+(!returnTo&&view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
       (i===4?'':'<small>'+all[i].filter(t=>!t.done).length+'</small>')+'</button>').join('');
@@ -308,16 +311,19 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
     $('addLabel').textContent=view===1?'צריך לקנות':'עוד מטלה';
     $('order').hidden=view===4||!open.length;
-    $('order').innerHTML=icon(sorting?'check':'sort')+(sorting?'סיימתי לסדר':'סדרי לי');
-    $('sortHelp').hidden=!sorting;
-    $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,true)).join('')||
+    $('laterOrder').hidden=reminders.length<2;
+    if ($('order').hidden && $('laterOrder').hidden) sorting=false;
+    $('order').innerHTML=$('laterOrder').innerHTML=icon(sorting?'check':'sort')+(sorting?'סיימתי לסדר':'סדרי לי');
+    $('sortHelp').hidden=!sorting||!open.length;
+    $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,visibleOpen)).join('')||
       '<p class="empty">'+(view===3?'לחצי על כוכב ליד מטלה כדי לראות אותה כאן.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>';
     $('doneToggle').hidden=!done.length;
     $('doneToggle').innerHTML=icon(expanded?'up':'down')+(view===1?'נקנו':'הושלמו')+' ('+done.length+')';
     $('doneToggle').setAttribute('aria-expanded',String(expanded));
     $('done').innerHTML=expanded?done.map(t=>row(t)).join(''):'';
     $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
-    $('later').innerHTML=reminders.length?'<h3>תזכורות להמשך</h3>'+reminders.map(t=>row(t)).join(''):'';
+    $('later').hidden=!reminders.length;
+    $('laterItems').innerHTML=reminders.map((t,i)=>row(t,i,reminders.length>1?reminders:null)).join('');
     const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0];
     $('focusTitle').textContent=view===1?'מה לקנות?':'מה עכשיו?';
     $('focusTask').textContent=next?.text||'אפשר לנוח קצת.';
@@ -373,7 +379,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     futureViewMode = 'calendar';
     openFutureDialog();
   };
-  $('order').onclick=()=>{sorting=!sorting;render()};
+  $('order').onclick=$('laterOrder').onclick=event=>{
+    // Adding controls to long daily lists can push the reminders below the fold.
+    const button=event.currentTarget;
+    const top=button.getBoundingClientRect().top;
+    sorting=!sorting;
+    render();
+    if(button===$('laterOrder')) window.scrollBy(0,button.getBoundingClientRect().top-top);
+  };
   $('doneToggle').onclick=()=>{expanded=!expanded;render()};
   $('clear').onclick=clearDoneItems;
   $('add').onclick=()=>{
@@ -382,13 +395,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(!isShoppingMode()&&selected!==today)
       setSelectedSchedule({scheduleMode:'exact',scheduleDate:selected,scheduleRevealDays:0});
   };
-  function canSwap(i,j) {
-    const a=visibleOpen[i],b=visibleOpen[j];
+  function canSwap(list,i,j) {
+    const a=list[i],b=list[j];
     return view!==4&&!!a&&!!b&&getTaskOrderGroup(a)===getTaskOrderGroup(b);
   }
-  function reorder(from,to) {
-    if(!canSwap(from,to)||from===to) return;
-    const ids = visibleOpen.map(t=>t.id);
+  // Only permute the slots of the source list. A drop across sections is a no-op.
+  function reorder(list,from,to) {
+    if(!canSwap(list,from,to)||from===to) return;
+    const ids = list.map(t=>t.id);
     const slots=new Set(ids);
     const items=currentItems(), records = new Map(items.map(t=>[t.id,t]));
     if(ids.some(id=>!records.has(id))) return;
@@ -436,8 +450,13 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(d.edit&&findItem(d.edit)) openViewTaskDialog(findItem(d.edit));
     if(d.found) showResult(d);
     if(d.up||d.down) {
-      const i=visibleOpen.findIndex(t=>t.id===(d.up||d.down));
-      reorder(i,i+(d.up?-1:1));
+      const section=el.closest('#laterItems') || $('items');
+      const list=section===$('laterItems')?reminders:visibleOpen;
+      const i=list.findIndex(t=>t.id===(d.up||d.down));
+      reorder(list,i,i+(d.up?-1:1));
+      const moved=Array.from(section.children).find(r=>r.dataset.item===(d.up||d.down));
+      const next=moved?.querySelector(d.up?'.up':'.down');
+      (next?.disabled?moved.querySelector('.shift button:enabled'):next)?.focus();
     }
   });
   window.addEventListener('keydown',event=>{
@@ -478,7 +497,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const t=day?tasks.find(t=>t.id===id):findItem(id);
     if(!t||t.done){e.preventDefault();return;}
     dragging={id,day:day||((view===0&&belongs(t,selected))?selected:t.scheduleDate||today),
-      shopping:!day&&isShoppingMode(),fromWeek:!!day};
+      shopping:!day&&isShoppingMode(),fromWeek:!!day,later:!!item.closest('#laterItems')};
     e.dataTransfer.effectAllowed='move';
     e.dataTransfer.setData('text/plain',id);
     item.classList.add('dragging');
@@ -490,9 +509,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(!dest) return;
     if(dest.dataset.day && !dragging.shopping) dest.classList.add('over');
     else if(dest.dataset.item && !dragging.fromWeek){
-      const from=visibleOpen.findIndex(t=>t.id===dragging.id);
-      const to=visibleOpen.findIndex(t=>t.id===dest.dataset.item);
-      if(!canSwap(from,to)||from===to) return;
+      const list=dragging.later?reminders:visibleOpen;
+      const from=list.findIndex(t=>t.id===dragging.id);
+      const to=list.findIndex(t=>t.id===dest.dataset.item);
+      if(!canSwap(list,from,to)||from===to) return;
       dest.classList.add(from<to?'dropAfter':'drop');
     } else return;
     e.preventDefault();
@@ -505,8 +525,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     finishDrag();
     if(!dest) return;
     if(dest.dataset.day && !drag.shopping) moveDay(drag.id,dest.dataset.day,drag.day);
-    else if(dest.dataset.item && !drag.fromWeek)
-      reorder(visibleOpen.findIndex(t=>t.id===drag.id),visibleOpen.findIndex(t=>t.id===dest.dataset.item));
+    else if(dest.dataset.item && !drag.fromWeek) {
+      const list=drag.later?reminders:visibleOpen;
+      reorder(list,list.findIndex(t=>t.id===drag.id),list.findIndex(t=>t.id===dest.dataset.item));
+    }
   });
   root.addEventListener('dragend',finishDrag);
 
