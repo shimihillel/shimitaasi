@@ -20,7 +20,7 @@
     $('syncActivate').hidden = !user || !!state.owner;
     $('syncNow').hidden = !state.owner;
     const d = state.data;
-    $('syncCounts').textContent = `${d.tasks.length} משימות · ${d.shoppingItems.length} קניות · ${d.recurringTasks.length} קבועות במכשיר הזה`;
+    $('syncCounts').textContent = `${d.tasks.length} משימות · ${d.shoppingItems.length} קניות · ${d.recurringTasks.length} קבועות · ${window.ParcelStore?.list().length || 0} חבילות במכשיר הזה`;
   }
   function schedule(delay = 1200) { clearTimeout(timer); timer = setTimeout(synchronize, delay); }
   async function remoteSnapshot() {
@@ -105,9 +105,9 @@
   $('syncKeepRemote').addEventListener('click', () => resolveConflict(true));
   $('syncActivate').addEventListener('click', () => {
     if (!backupDownloaded) { message('לפני החיבור הראשון, לחצי על ״הורדת הגיבוי המקורי״ ושמרי את הקובץ.'); return; }
-    S.bind(user.id); details(); schedule(0);
+    S.bind(user.id); window.ParcelStore?.refresh(); details(); schedule(0);
   });
-  $('syncNow').addEventListener('click', () => synchronize());
+  $('syncNow').addEventListener('click', () => {synchronize();window.ParcelStore?.refresh();});
   function clearPasswords() {
     $('syncPassword').value = '';
     $('syncPasswordForm').reset();
@@ -192,6 +192,7 @@
     // Do not await another auth call inside Supabase's auth callback.
     if (user?.id !== session?.user?.id) { generation++; clearPasswords(); }
     user = session?.user || null;
+    window.ParcelStore?.connect(client,user?.id);
     setTimeout(() => {
       details();
       if (arrivedFromEmail && user && !$('syncDialog').open) $('syncDialog').showModal();

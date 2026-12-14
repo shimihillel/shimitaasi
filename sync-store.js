@@ -112,7 +112,7 @@
   }
   window.ShimiStore = { get ready() { return ready; }, keys, read, save, accept, bind, refresh, recordConflicts, resolve,
     downloadOriginal() { download(JSON.parse(localStorage.getItem(BACKUP)), 'shimi-before-sync.json'); },
-    downloadRecovery() { const s = read(); download({ app: 'shimi-taasi', version: 31, exportedAt: new Date().toISOString(), ...s.data, conflicts: s.conflicts }, 'shimi-sync-recovery.json'); }
+    downloadRecovery() { const s = read(); download({ app: 'shimi-taasi', version: 31, exportedAt: new Date().toISOString(), ...s.data, packages: window.ParcelStore?.ready ? ParcelStore.list() : undefined, conflicts: s.conflicts }, 'shimi-sync-recovery.json'); }
   };
   window.addEventListener('storage', event => { if (event.key === STATE && ready) { refresh(); notify(); } });
 })();

@@ -1178,9 +1178,11 @@ function closeBackupDialog() {
 }
 
 function exportBackup() {
+  if (!window.ParcelStore?.ready && !confirm("החבילות לא זמינות. להוריד גיבוי של המשימות והקניות בלבד?")) return;
   const data = {
     app: "shimi-taasi",
-    version: 20,
+    version: 33,
+    packages: window.ParcelStore?.ready ? ParcelStore.list() : undefined,
     exportedAt: new Date().toISOString(),
     tasks,
     shoppingItems,
@@ -1202,14 +1204,28 @@ function exportBackup() {
 function importBackupFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const data = JSON.parse(String(reader.result || "{}"));
+      if (data.localStorage?.["eifo-ze-orders-v1"]) {
+        const orders = JSON.parse(data.localStorage["eifo-ze-orders-v1"]);
+        const pending = ParcelStore.validate(orders.filter(o => o.status === "open"));
+        const ids = new Set(ParcelStore.list().map(p => p.id));
+        const fresh = pending.filter(p => !ids.has(p.id));
+        if (!fresh.length) { backupStatus.textContent = "אין חבילות חדשות לייבוא."; return; }
+        if (!confirm("להוסיף לרשימה " + fresh.length + " חבילות שבדרך? המשימות לא ישתנו.")) return;
+        await ParcelStore.restore(fresh, false);
+        backupStatus.textContent = "החבילות נוספו.";
+        return;
+      }
       if (!Array.isArray(data.tasks) || !Array.isArray(data.shoppingItems) || !Array.isArray(data.recurringTasks)) {
         throw new Error("bad backup");
       }
-      const ok = window.confirm("השחזור יחליף את מה שיש עכשיו באפליקציה. להמשיך?");
-      if (!ok) return;
+      ShimiMerge.validate({...data, suggestions: data.suggestions || {}});
+      if (data.packages !== undefined) ParcelStore.validate(data.packages);
+      const message = data.packages === undefined ? "השחזור יחליף משימות וקניות וישאיר את החבילות כמו שהן. להמשיך?" : "השחזור יחליף את המשימות, הקניות והחבילות. להמשיך?";
+      if (!window.confirm(message)) return;
+      if (data.packages !== undefined) await ParcelStore.restore(data.packages, true);
       tasks = data.tasks;
       shoppingItems = data.shoppingItems;
       recurringTasks = normalizeRecurringPins(data.recurringTasks);
@@ -1370,6 +1386,7 @@ function updateViewMoveVisibility() {
 
 function openViewTaskDialog(task) {
   viewingTaskId = task.id;
+  document.getElementById("toPackage").hidden = !window.Packages || !isShoppingMode() || task.done;
   viewingTaskKind = isShoppingMode() ? "shopping" : "tasks";
   viewTaskText.value = task.text;
   resetViewMoveControls(task);
@@ -1909,6 +1926,13 @@ function renderRecurringTasks() {
 
 function switchList(nextList) {
   activeList = nextList;
+  const packages = nextList === "packages";
+  document.body.classList.toggle("packages-mode", packages);
+  const packTab=document.getElementById("packagesTab");
+  document.getElementById("packagesMobile").hidden = !packages;
+  packTab.classList.toggle("active", packages);
+  packTab.setAttribute("aria-selected", String(packages));
+  if (packages) window.ParcelStore?.refresh();
   if (sortMode) setSortMode(false);
 
   const shopping = isShoppingMode();
@@ -1920,9 +1944,9 @@ function switchList(nextList) {
   const progress = document.querySelector(".list-progress");
   if (shopping) listTools.after(progress);
   else listTools.before(progress);
-  tasksTab.classList.toggle("active", !shopping);
+  tasksTab.classList.toggle("active", !shopping && !packages);
   shoppingTab.classList.toggle("active", shopping);
-  tasksTab.setAttribute("aria-selected", String(!shopping));
+  tasksTab.setAttribute("aria-selected", String(!shopping && !packages));
   shoppingTab.setAttribute("aria-selected", String(shopping));
   addTaskButton.querySelector("strong").textContent = shopping ? "צריך לקנות" : "עוד מטלה";
   recurringButton.hidden = shopping;

@@ -57,7 +57,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=32.2';
+  sheet.href = 'desktop.css?v=33';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -101,6 +101,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   let dragging = null, lastData = '', visibleOpen = [], reminders = [];
   let returnTo = null, monthly = true;
   const main = root.querySelector('main');
+  const parcels=document.createElement('section');
+  parcels.hidden=true;
+  main.append(parcels);
+  window.Packages?.mount(parcels,false);
   const periods = document.createElement('div');
   periods.id='periods';
   periods.hidden=true;
@@ -136,7 +140,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     calendar = dateFromKey(key);
     view = nextView;
     expanded = sorting = false;
-    if (isShoppingMode() !== (view === 1)) switchList(view === 1 ? 'shopping' : 'tasks');
+    if (activeList==='packages'||isShoppingMode() !== (view === 1)) switchList(view === 1 ? 'shopping' : 'tasks');
     render();
     window.scrollTo(0,0);
   }
@@ -297,7 +301,19 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
       '" class="'+(!returnTo&&view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
       (i===4?'':'<small>'+all[i].filter(t=>!t.done).length+'</small>')+'</button>').join('');
+    const showing=activeList==='packages';
+    if(window.Packages) {
+      const button=document.createElement('button');
+      button.dataset.nav='packages';
+      button.setAttribute('aria-label','חבילות');
+      button.innerHTML=Packages.icon+'<span>חבילות</span><small>'+ParcelStore.list().length+'</small>';
+      $('nav').children[1].after(button);
+      if(showing){$('nav').querySelector('.active')?.classList.remove('active');button.className='active';}
+    }
     renderMonth();
+    main.classList.toggle('show-parcels',showing);
+    parcels.hidden=!showing;
+    if(showing){Packages.paint();return;}
     root.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-label',
       (returnTo&&monthly?'חודש':'שבוע')+(b.dataset.w==='1'?' הבא':' קודם')));
     if (returnTo) {
@@ -432,6 +448,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       return;
     }
     if(d.day) goTo(d.day);
+    if(d.nav==='packages') {
+      if(returnTo) setPlanner(false,false);
+      switchList('packages');render();window.scrollTo(0,0);return;
+    }
     if(d.nav!==undefined) {
       if(d.nav==='2') openRecurringDialog();
       else {
@@ -549,7 +569,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if(!wide.matches){
       if($('find').open) $('find').close();
       if(returnTo) setPlanner(false);
-      host.hidden=true;shell.hidden=false;dragging=null;
+      host.hidden=true;shell.hidden=false;dragging=null;window.Packages?.paint();
       return;
     }
     render();syncStatus();
@@ -559,6 +579,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     layout();
     wide.addEventListener('change',layout);
     window.addEventListener('shimi-rendered',refresh);
+    window.addEventListener('parcels-changed',()=>{
+      const count=root.querySelector('[data-nav="packages"] small');
+      if(count)count.textContent=ParcelStore.list().length;
+    });
     new MutationObserver(syncStatus).observe(document.getElementById('syncStrip'),
       {subtree:true,childList:true,attributes:true,characterData:true});
   };
