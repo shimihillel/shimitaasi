@@ -5,7 +5,7 @@
     const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
   });
   const start = async () => {
-    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=33.1', 'sync-store.js?v=33', 'progress.js?v=30.4', 'app.js?v=33', 'calendar-swipe.js?v=27.1', 'reorder.js?v=30.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=33.1', 'sync-store.js?v=33', 'progress.js?v=30.4', 'app.js?v=33.2', 'calendar-swipe.js?v=27.1', 'reorder.js?v=30.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
         script.onload = resolve; script.onerror = reject; document.body.append(script);
@@ -15,7 +15,7 @@
     // Keep authentication and tasks available even if a parcel asset fails.
     try {
       await load('parcel-store.js?v=33');
-      await load('packages.js?v=33');
+      await load('packages.js?v=33.2');
     } catch { document.getElementById('packagesTab').hidden = true; }
     await load('sync.js?v=33');
     // A desktop asset failure must never block the original notebook.
@@ -23,7 +23,7 @@
     const desktop = () => {
       if (!wide.matches) return;
       wide.removeEventListener('change', desktop);
-      load('desktop.js?v=33').catch(() => {});
+      load('desktop.js?v=33.2').catch(() => {});
     };
     wide.addEventListener('change', desktop);
     desktop();

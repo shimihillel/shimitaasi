@@ -210,7 +210,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
       catch{save.disabled=false;err.textContent='לא נשמר. בדקי אם החבילה השתנתה במכשיר אחר או נסי תמונה קטנה יותר.';return;}
       editor.close();reset();selected=id;
       if(shop) {
-        if(isShoppingMode()&&shoppingItems.some(t=>t.id===shop.id&&!t.done))toggleDone(shop.id);
+        if(shoppingItems.some(t=>t.id===shop.id&&!t.done))toggleDone(shop.id,'shopping');
         notice('נוסף לחבילות');
       } else {paint();window.scrollTo(0,0);}
     };

@@ -94,7 +94,7 @@ let tasks = [];
 let shoppingItems = [];
 let recurringTasks = [];
 let editingTaskId = null;
-let deletingTaskId = null;
+let pendingDeletion = null;
 let viewingTaskId = null;
 let viewingTaskKind = null;
 let sortMode = false;
@@ -115,12 +115,12 @@ const pinPositions = new Map([
   ["bottom-1", { label: "אחרונה ברשימה", order: 2 }]
 ]);
 
-function currentItems() {
-  return activeList === "shopping" ? shoppingItems : tasks;
+function currentItems(kind = activeList) {
+  return kind === "shopping" ? shoppingItems : tasks;
 }
 
-function setCurrentItems(nextItems) {
-  if (activeList === "shopping") {
+function setCurrentItems(nextItems, kind = activeList) {
+  if (kind === "shopping") {
     shoppingItems = nextItems;
     saveShoppingItems();
   } else {
@@ -446,9 +446,9 @@ function moveTaskToSchedule(id, mode, date, time = null, revealDays = 0, endDate
   return moved;
 }
 
-function toggleDone(id) {
+function toggleDone(id, kind = activeList) {
   const today = todayKey();
-  const items = [...currentItems()];
+  const items = [...currentItems(kind)];
   const index = items.findIndex(item => item.id === id);
   if (index < 0) return;
 
@@ -464,13 +464,13 @@ function toggleDone(id) {
     items.unshift(updatedItem);
   }
 
-  setCurrentItems(items);
+  setCurrentItems(items, kind);
   if (nextDone) registerAchievement(currentItem);
   renderTasks();
 }
 
-function deleteTask(id) {
-  setCurrentItems(currentItems().filter(item => item.id !== id));
+function deleteTask(id, kind = activeList) {
+  setCurrentItems(currentItems(kind).filter(item => item.id !== id), kind);
   renderTasks();
 }
 
@@ -792,14 +792,13 @@ function renderSuggestions() {
   });
 }
 
-function setHeadTask(id, multiple = false) {
-  if (isShoppingMode()) {
+function setHeadTask(id, multiple = false, kind = activeList) {
+  if (kind === "shopping") {
     const selected = shoppingItems.find(item => item.id === id);
-    const nextActive = selected ? !selected.onHead : false;
-    shoppingItems = shoppingItems.map(item => ({
-      ...item,
-      onHead: item.id === id ? nextActive : false
-    }));
+    if (!selected) return;
+    const nextActive = !selected.onHead;
+    shoppingItems = shoppingItems.map(item => item.id === id ? { ...item, onHead: nextActive } :
+      nextActive && item.onHead ? { ...item, onHead: false } : item);
 
     if (nextActive) {
       const important = shoppingItems.find(item => item.id === id);
@@ -1336,14 +1335,14 @@ function closeTaskDialog() {
   if (suggestionsBox) { suggestionsBox.hidden = true; suggestionsBox.innerHTML = ""; }
 }
 
-function openDeleteDialog(id) {
-  deletingTaskId = id;
+function openDeleteDialog(id, kind = activeList) {
+  pendingDeletion = { id, kind };
   deleteDialog.showModal();
 }
 
 function closeDeleteDialog() {
   deleteDialog.close();
-  deletingTaskId = null;
+  pendingDeletion = null;
 }
 
 function updateCharCount() {
@@ -1384,10 +1383,10 @@ function updateViewMoveVisibility() {
   if (mode !== "range" && viewMoveEndDate) viewMoveEndDate.value = "";
 }
 
-function openViewTaskDialog(task) {
+function openViewTaskDialog(task, kind = activeList) {
   viewingTaskId = task.id;
-  document.getElementById("toPackage").hidden = !window.Packages || !isShoppingMode() || task.done;
-  viewingTaskKind = isShoppingMode() ? "shopping" : "tasks";
+  viewingTaskKind = kind === "shopping" ? "shopping" : "tasks";
+  document.getElementById("toPackage").hidden = !window.Packages || viewingTaskKind !== "shopping" || task.done;
   viewTaskText.value = task.text;
   resetViewMoveControls(task);
   viewTaskDialog.showModal();
@@ -1432,12 +1431,13 @@ function closeViewTaskDialog() {
 function deleteViewedTask() {
   if (!viewingTaskId) return;
   const idToDelete = viewingTaskId;
+  const kindToDelete = viewingTaskKind;
   viewTaskDialog.close();
   viewTaskText.value = "";
   viewingTaskId = null;
   viewingTaskKind = null;
   if (viewMovePanel) viewMovePanel.hidden = true;
-  openDeleteDialog(idToDelete);
+  openDeleteDialog(idToDelete, kindToDelete);
 }
 
 function applyViewMove() {
@@ -2034,7 +2034,7 @@ closeViewDialogButton.addEventListener("click", closeViewTaskDialog);
 closeViewBottomButton.addEventListener("click", closeViewTaskDialog);
 if (deleteViewTaskButton) deleteViewTaskButton.addEventListener("click", deleteViewedTask);
 confirmDeleteButton.addEventListener("click", () => {
-  if (deletingTaskId) deleteTask(deletingTaskId);
+  if (pendingDeletion) deleteTask(pendingDeletion.id, pendingDeletion.kind);
   closeDeleteDialog();
 });
 

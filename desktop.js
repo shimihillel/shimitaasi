@@ -112,7 +112,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   $('today').after(periods);
   $('range').setAttribute('aria-live','polite');
   const active = () => wide.matches && !host.hidden;
-  const findItem = id => currentItems().find(t => t.id === id);
+  const findItem = (id,kind) => currentItems(kind).find(t => t.id === id);
   const pendingFor = key => tasks.filter(t => !t.done && belongs(t,key));
 
   // Unscheduled and overdue tasks stay with today. A range has only one
@@ -264,11 +264,12 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       return formatCalendarDate(t.scheduleDate,false);
     return '';
   }
-  function meta(t) {
+  function meta(t,kind) {
+    if (view===3 && kind==='shopping') return icon('cart')+'לקנות';
     return (t.recurringId?icon('repeat'):'') + esc(describe(t)) +
       (t.scheduleTime?icon('clock')+'<bdi>'+esc(t.scheduleTime)+'</bdi>':'');
   }
-  function row(t, index, list) {
+  function row(t, index, list, kind=activeList) {
     const id = esc(t.id);
     const button = (attr, label, content, cls, disabled=false) =>
       '<button class="'+cls+'" '+attr+'="'+id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'"'+
@@ -276,10 +277,11 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const handles = sorting && list ? '<span class="drag">'+icon('grip')+'</span><span class="shift">'+
       button('data-up','העלאה',icon('up'),'up',!canSwap(list,index,index-1))+
       button('data-down','הורדה',icon('down'),'down',!canSwap(list,index,index+1))+'</span>':'';
-    return '<div class="row '+(t.done?'done':'')+'" data-item="'+id+'" draggable="'+(!t.done)+'">'+handles+
-      button('data-check',t.done?'ביטול סימון':'סמני שבוצע',t.done?icon('check'):'','box')+
+    const draggable=!t.done && kind===activeList;
+    return '<div class="row '+(t.done?'done':'')+'" data-item="'+id+'" data-kind="'+kind+'" draggable="'+draggable+'">'+handles+
+      button('data-check',t.done?'ביטול סימון':kind==='shopping'?'סמני שנקנה':'סמני שבוצע',t.done?icon('check'):'','box')+
       button('data-edit',t.text,'<span>'+esc(t.text)+(t.onHead&&!t.done?marker:'')+'</span>','text')+
-      '<time title="'+esc(formatTaskMeta(t))+'">'+meta(t)+'</time>'+
+      '<time title="'+esc(formatTaskMeta(t))+'">'+meta(t,kind)+'</time>'+
       (t.done?'':button('data-star',t.onHead?'הסרת הכוכב':'סימון בכוכב',icon('star'),'star '+(t.onHead?'on':'')))+'</div>';
   }
   function render() {
@@ -292,11 +294,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const first=firstOfWeek(selected);
     const dayTasks=tasks.filter(t=>belongs(t,selected));
     const starred=tasks.filter(t=>t.onHead&&!t.done);
-    const all=[dayTasks,shoppingItems,recurringTasks,starred,weekItems(first)];
+    const shoppingStars=shoppingItems.filter(t=>t.onHead&&!t.done);
+    const all=[dayTasks,shoppingItems,recurringTasks,starred.concat(shoppingStars),weekItems(first)];
     const items=all[view];
     const done=items.filter(t=>t.done);
     const open=items.filter(t=>!t.done);
-    visibleOpen=view===4 ? open : sortOpenItems(open);
+    // Only the active list participates in task ordering and calendar drops.
+    visibleOpen=view===4 ? open : sortOpenItems(view===3 ? starred : open);
+    const extraShopping=view===3 ? shoppingStars : [];
     reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
     $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
       '" class="'+(!returnTo&&view===i?'active':'')+'">'+icon(glyphs[i])+'<span>'+label+'</span>'+
@@ -326,13 +331,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('heading').textContent=view===0 ? (selected===today?'המשימות להיום':selected===tomorrowKey()?
       'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
     $('addLabel').textContent=view===1?'צריך לקנות':'עוד מטלה';
-    $('order').hidden=view===4||!open.length;
+    $('order').hidden=view===4||!visibleOpen.length;
     $('laterOrder').hidden=reminders.length<2;
     if ($('order').hidden && $('laterOrder').hidden) sorting=false;
     $('order').innerHTML=$('laterOrder').innerHTML=icon(sorting?'check':'sort')+(sorting?'סיימתי לסדר':'סדרי לי');
     $('sortHelp').hidden=!sorting||!open.length;
-    $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,visibleOpen)).join('')||
-      '<p class="empty">'+(view===3?'לחצי על כוכב ליד מטלה כדי לראות אותה כאן.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>';
+    $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,visibleOpen)).join('')+
+      extraShopping.map(t=>row(t,null,null,'shopping')).join('')||
+      '<p class="empty">'+(view===3?'כאן יופיעו משימות ופריטי קניות שתסמני בכוכב.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>';
     $('doneToggle').hidden=!done.length;
     $('doneToggle').innerHTML=icon(expanded?'up':'down')+(view===1?'נקנו':'הושלמו')+' ('+done.length+')';
     $('doneToggle').setAttribute('aria-expanded',String(expanded));
@@ -340,12 +346,14 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
     $('later').hidden=!reminders.length;
     $('laterItems').innerHTML=reminders.map((t,i)=>row(t,i,reminders.length>1?reminders:null)).join('');
-    const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0];
-    $('focusTitle').textContent=view===1?'מה לקנות?':'מה עכשיו?';
+    const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0]||extraShopping[0];
+    const nextKind=extraShopping.length && !visibleOpen.length ? 'shopping' : activeList;
+    root.querySelector('.note').dataset.kind=nextKind;
+    $('focusTitle').textContent=nextKind==='shopping'?'מה לקנות?':'מה עכשיו?';
     $('focusTask').textContent=next?.text||'אפשר לנוח קצת.';
     if(next) $('focusTask').dataset.edit=next.id;
     else delete $('focusTask').dataset.edit;
-    $('focusTime').innerHTML=next?meta(next):'';
+    $('focusTime').innerHTML=next?meta(next,nextKind):'';
     $('finish').hidden=!next;
     if(next) $('finish').dataset.check=next.id;
     $('score').textContent=done.length+' מתוך '+items.length;
@@ -465,9 +473,15 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       calendar=new Date(calendar.getFullYear(),calendar.getMonth()+Number(d.m),1,12);
       renderMonth();
     }
-    if(d.check&&findItem(d.check)) toggleDone(d.check);
-    if(d.star&&findItem(d.star)) setHeadTask(d.star,true);
-    if(d.edit&&findItem(d.edit)) openViewTaskDialog(findItem(d.edit));
+    if(d.check||d.star||d.edit) {
+      const kind=el.closest('[data-kind]').dataset.kind;
+      const item=findItem(d.check||d.star||d.edit,kind);
+      if(!item) return;
+      if(d.check) toggleDone(item.id,kind);
+      else if(d.star) setHeadTask(item.id,true,kind);
+      else openViewTaskDialog(item,kind);
+      return;
+    }
     if(d.found) showResult(d);
     if(d.up||d.down) {
       const section=el.closest('#laterItems') || $('items');
@@ -528,7 +542,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const dest=e.target.closest('[data-day],.row');
     if(!dest) return;
     if(dest.dataset.day && !dragging.shopping) dest.classList.add('over');
-    else if(dest.dataset.item && !dragging.fromWeek){
+    else if(dest.dataset.item && dest.dataset.kind===activeList && !dragging.fromWeek){
       const list=dragging.later?reminders:visibleOpen;
       const from=list.findIndex(t=>t.id===dragging.id);
       const to=list.findIndex(t=>t.id===dest.dataset.item);
@@ -545,7 +559,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     finishDrag();
     if(!dest) return;
     if(dest.dataset.day && !drag.shopping) moveDay(drag.id,dest.dataset.day,drag.day);
-    else if(dest.dataset.item && !drag.fromWeek) {
+    else if(dest.dataset.item && dest.dataset.kind===activeList && !drag.fromWeek) {
       const list=drag.later?reminders:visibleOpen;
       reorder(list,list.findIndex(t=>t.id===drag.id),list.findIndex(t=>t.id===dest.dataset.item));
     }
