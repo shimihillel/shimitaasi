@@ -1,4 +1,5 @@
 @import url("packages.css?v=33");
+@import url("shopping.css?v=33.3");
 
 /* Scoped to the desktop shadow root. */
 :host { display:block; --ink:#2d2937; --soft:#756e81; --light:#e5e0e8; --lilac:#dfd1fa; --mint:#d4eddb; --butter:#fff2a8; --line:#ded8e3; --paper:#fcfbf7 }
@@ -300,4 +301,21 @@ aside {position:sticky; top:0; height:100dvh; overflow-y:auto; scrollbar-width:t
  .calendarOnly h1 {font-size:33px}
  .calendarOnly .title {gap:9px}
  #planner:not(.fullWeek) .chip bdi {display:none}
+}
+
+/* Active ranges stay above the sortable daily tasks. */
+#activeRanges {display:grid;gap:10px;margin:4px 0 16px}
+.active-range {padding:12px 16px 15px;background:#f1eafb;border:1px solid #baa4d4;border-radius:15px}
+.active-range .spread {color:#674c82;font-size:14px;font-weight:550}
+.active-range .spread strong {font-weight:750}
+.active-range .row {padding:5px 0 9px;border:0;min-height:43px}
+.active-range .row time {direction:ltr;color:#675679}
+.active-range .star:not(.on) {color:#856d99}
+.range-progress-wrap {height:7px;background:#fff;border-radius:8px;overflow:hidden}
+.range-progress-bar {display:block;height:100%;background:#9271b7;border-radius:inherit}
+#results small {max-width:36%;overflow-wrap:anywhere}
+@media(max-width:1080px) {
+  .active-range {padding:10px 12px 13px}
+  .active-range .row {flex-wrap:wrap}
+  .active-range .row time {order:1;max-width:none;width:100%;font-size:13px;justify-content:flex-end}
 }

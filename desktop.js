@@ -32,7 +32,7 @@
 <section id="week" class="week" aria-label="השבוע שלי"></section>
 <div class="bottom">
 <section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="quiet" id="order"></button></div>
-<p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button>
+<p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><section id="activeRanges" aria-label="עכשיו קורה" hidden></section><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button>
 <section id="later" aria-labelledby="laterTitle" hidden>
 <div class="between listhead"><h3 id="laterTitle">תזכורות להמשך</h3><button class="quiet" id="laterOrder" aria-controls="laterItems"></button></div>
 <div id="laterItems"></div></section></section>
@@ -57,7 +57,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=33';
+  sheet.href = 'desktop.css?v=33.3';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -284,6 +284,17 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       '<time title="'+esc(formatTaskMeta(t))+'">'+meta(t,kind)+'</time>'+
       (t.done?'':button('data-star',t.onHead?'הסרת הכוכב':'סימון בכוכב',icon('star'),'star '+(t.onHead?'on':'')))+'</div>';
   }
+  function rangeCard(task) {
+    const progress = getRangeProgress(task);
+    if (!progress) return '';
+    const {current,total,percent} = progress;
+    const days = 'יום '+current+' מתוך '+total;
+    return '<article class="active-range"><div class="spread"><strong>עכשיו קורה</strong><span>'+days+'</span></div>'+
+      row(task)+
+      '<div class="range-progress-wrap" role="progressbar" aria-label="'+esc(task.text)+'" '+
+      'aria-valuemin="0" aria-valuemax="'+total+'" aria-valuenow="'+current+'" aria-valuetext="'+days+'">'+
+      '<span class="range-progress-bar" style="width:'+percent+'%"></span></div></article>';
+  }
   function render() {
     if (!wide.matches || dragging) return;
     const now = todayKey();
@@ -297,10 +308,12 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     const shoppingStars=shoppingItems.filter(t=>t.onHead&&!t.done);
     const all=[dayTasks,shoppingItems,recurringTasks,starred.concat(shoppingStars),weekItems(first)];
     const items=all[view];
-    const done=items.filter(t=>t.done);
+    const completed=items.filter(t=>t.done);
+    const done=view===1 ? ShoppingPlaces.sorted(completed) : completed;
+    const ranges=view===0 && selected===today ? getActiveRangeTasks() : [];
     const open=items.filter(t=>!t.done);
     // Only the active list participates in task ordering and calendar drops.
-    visibleOpen=view===4 ? open : sortOpenItems(view===3 ? starred : open);
+    visibleOpen=view===4 ? open : sortOpenItems(view===3 ? starred : open.filter(t=>!ranges.includes(t)));
     const extraShopping=view===3 ? shoppingStars : [];
     reminders=view===0&&selected===today ? tasks.filter(t=>!t.done&&getCountdownLabel(t)) : [];
     $('nav').innerHTML=menus.map((label,i)=>'<button data-nav="'+i+'" title="'+label+'" aria-label="'+label+
@@ -335,18 +348,24 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('laterOrder').hidden=reminders.length<2;
     if ($('order').hidden && $('laterOrder').hidden) sorting=false;
     $('order').innerHTML=$('laterOrder').innerHTML=icon(sorting?'check':'sort')+(sorting?'סיימתי לסדר':'סדרי לי');
-    $('sortHelp').hidden=!sorting||!open.length;
+    $('sortHelp').hidden=!sorting||!visibleOpen.length;
+    $('sortHelp').textContent=view===1 ? 'גררי פריטים בתוך אותו מקום קנייה או השתמשי בחיצים.' :
+      'גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.';
+    $('activeRanges').hidden=!ranges.length;
+    $('activeRanges').innerHTML=ranges.map(rangeCard).join('');
     $('items').innerHTML=visibleOpen.map((t,i)=>row(t,i,visibleOpen)).join('')+
       extraShopping.map(t=>row(t,null,null,'shopping')).join('')||
-      '<p class="empty">'+(view===3?'כאן יופיעו משימות ופריטי קניות שתסמני בכוכב.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>';
+      (ranges.length?'':'<p class="empty">'+(view===3?'כאן יופיעו משימות ופריטי קניות שתסמני בכוכב.':done.length?'הכל מסומן!':'אין משימות כאן כרגע.')+'</p>');
+    if(view===1) ShoppingPlaces.headings($('items'),visibleOpen,!sorting);
     $('doneToggle').hidden=!done.length;
     $('doneToggle').innerHTML=icon(expanded?'up':'down')+(view===1?'נקנו':'הושלמו')+' ('+done.length+')';
     $('doneToggle').setAttribute('aria-expanded',String(expanded));
     $('done').innerHTML=expanded?done.map(t=>row(t)).join(''):'';
+    if(view===1 && expanded) ShoppingPlaces.headings($('done'),done,false);
     $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
     $('later').hidden=!reminders.length;
     $('laterItems').innerHTML=reminders.map((t,i)=>row(t,i,reminders.length>1?reminders:null)).join('');
-    const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0]||extraShopping[0];
+    const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0]||extraShopping[0]||ranges[0];
     const nextKind=extraShopping.length && !visibleOpen.length ? 'shopping' : activeList;
     root.querySelector('.note').dataset.kind=nextKind;
     $('focusTitle').textContent=nextKind==='shopping'?'מה לקנות?':'מה עכשיו?';
@@ -366,8 +385,9 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
 
   function search() {
     const q=$('query').value.trim().toLocaleLowerCase();
-    const matches = (list,kind) => list.filter(t=>t.text.toLocaleLowerCase().includes(q)).map(t=>{
-      const info=kind==='shop'?'לקנות':kind==='rec'?'קבועות':formatCalendarDate(t.scheduleDate||t.doneAt||today,false);
+    const matches = (list,kind) => list.filter(t=>t.text.toLocaleLowerCase().includes(q)||
+      (kind==='shop' && ShoppingPlaces.name(t).toLocaleLowerCase().includes(q))).map(t=>{
+      const info=kind==='shop'?(ShoppingPlaces.name(t)||'לקנות'):kind==='rec'?'קבועות':formatCalendarDate(t.scheduleDate||t.doneAt||today,false);
       return '<button data-found="'+esc(t.id)+'" data-kind="'+kind+'">'+esc(t.text)+'<small>'+esc(info)+'</small></button>';
     }).join('');
     $('results').innerHTML=matches(tasks,'tasks')+matches(shoppingItems,'shop')+matches(recurringTasks,'rec')||'אין תוצאות';
@@ -426,7 +446,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   // Only permute the slots of the source list. A drop across sections is a no-op.
   function reorder(list,from,to) {
     if(!canSwap(list,from,to)||from===to) return;
-    const ids = list.map(t=>t.id);
+    const peers = view===1 ? list.filter(t=>getTaskOrderGroup(t)===getTaskOrderGroup(list[from])) : list;
+    to=peers.indexOf(list[to]);
+    from=peers.indexOf(list[from]);
+    const ids = peers.map(t=>t.id);
     const slots=new Set(ids);
     const items=currentItems(), records = new Map(items.map(t=>[t.id,t]));
     if(ids.some(id=>!records.has(id))) return;

@@ -1,0 +1,29 @@
+/* Shared notebook and desktop shopping sections */
+.store-heading {display:flex;align-items:center;gap:12px;min-width:0;margin:14px 1px 2px}
+.store-heading:first-child {margin-top:2px}
+.store-heading h3 {display:flex;align-items:center;min-width:0;gap:9px;margin:0;font:inherit;font-size:18px;font-weight:800;line-height:1.35;letter-spacing:-.02em;color:#304d41}
+.store-heading bdi {overflow-wrap:anywhere;background:linear-gradient(transparent 58%,#d4eddc 58% 93%,transparent 93%);padding-inline:2px}
+.store-heading small {flex:none;color:#39604d;font-size:13px;font-weight:650}
+.store-heading > span {flex:1;min-width:8px;border-bottom:1px dashed #adc5b5}
+.store-heading button {display:grid;place-items:center;flex:none;height:36px;width:36px;padding:0;border:1px solid #92b6a1;background:#e1f2e6;color:#31523f;border-radius:12px;font:inherit;font-size:23px;line-height:1;cursor:pointer}
+.store-heading button:hover {background:#c9e8d4;color:#284637}
+.store-heading.unassigned h3,.unassigned small {color:#696173}
+.store-heading.unassigned bdi {background:none}
+.store-heading.unassigned > span {border-color:#ccc5d3}
+.store-field {text-align:start;margin:9px 0 18px;min-width:0}
+.store-field[hidden],.store-clear[hidden] {display:none!important}
+.store-field label {font-size:16px;font-weight:700;color:var(--ink)}
+.store-field label span {font-size:13px;font-weight:400;color:#70677b;margin-inline-start:5px}
+.store-entry {position:relative;margin:7px 0 9px}
+.store-entry input {box-sizing:border-box;width:100%;min-width:0;padding:10px 13px 10px 45px;border:1px solid #c9bdd3;border-radius:12px;background:white;color:var(--ink);font:inherit;font-size:16px}
+.store-entry .store-clear {position:absolute;inset-inline-end:3px;inset-block:2px;width:38px;color:#5e536b;font:inherit;font-size:22px;background:none;border:none;cursor:pointer}
+.store-choices {display:flex;flex-wrap:wrap;gap:6px;max-height:110px;overflow:auto;padding:3px}
+.store-choices button {font:inherit;font-size:14px;line-height:1.3;min-height:36px;max-width:100%;padding:6px 13px;overflow-wrap:anywhere;background:#fff;border:1px solid #d1c8dc;border-radius:18px;color:#51465e;cursor:pointer}
+.store-choices button[aria-pressed=true] {background:#d4eddb;border-color:#648d73;color:#2a4935;font-weight:700}
+.store-field :focus-visible,.store-heading button:focus-visible {outline:2px solid #80609c;outline-offset:1px}
+.shopping-mode #taskList,.shopping-mode .done-list {grid-template-columns:minmax(0,1fr)}
+@media (max-width:620px) {
+  .store-heading {margin:8px 0 0;gap:9px}
+  .store-heading button {height:39px;width:39px}
+  .store-heading h3 {font-size:17px}
+}

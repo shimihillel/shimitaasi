@@ -4,7 +4,7 @@ function startTaskDrag(event, row, handle) {
   event.preventDefault();
   const rows = () => [...taskList.querySelectorAll(':scope > .task-row.sorting')];
   if (rows().length < 2) return;
-  const original = rows();
+  const original = [...taskList.children];
   const pointerId = event.pointerId;
   let y = event.clientY;
   let frame;
@@ -38,7 +38,7 @@ function startTaskDrag(event, row, handle) {
     row.classList.remove('is-dragging');
     document.body.classList.remove('task-drag-active');
     if (e.type === 'pointerup') {
-      const ids = rows().map(candidate => candidate.dataset.taskId);
+      const ids = rows().filter(candidate => candidate.dataset.sortGroup === row.dataset.sortGroup).map(candidate => candidate.dataset.taskId);
       const items = currentItems();
       const byId = new Map(items.map(item => [item.id, item]));
       const slots = new Set(ids);
@@ -46,7 +46,7 @@ function startTaskDrag(event, row, handle) {
       setCurrentItems(items.map(item => slots.has(item.id) ? byId.get(ids[index++]) : item));
       if (sortHint) sortHint.textContent = 'הסדר נשמר · אפשר להמשיך לגרור או ללחוץ סיימתי';
     } else {
-      original.forEach(candidate => taskList.insertBefore(candidate, taskList.querySelector('.done-block')));
+      taskList.append(...original);
     }
     if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
     handle.focus({preventScroll: true});

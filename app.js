@@ -391,6 +391,7 @@ function createTask(text, recurringId = null, schedule = null, extra = {}) {
   };
 
   if (isShoppingMode()) {
+    if (extra.store) newItem.store = extra.store;
     shoppingItems.unshift(newItem);
     saveShoppingItems();
   } else {
@@ -401,9 +402,9 @@ function createTask(text, recurringId = null, schedule = null, extra = {}) {
   renderTasks();
 }
 
-function updateTask(id, text, schedule = null) {
+function updateTask(id, text, schedule = null, store) {
   const items = currentItems().map(item => item.id === id ? {
-    ...item,
+    ...(store === undefined ? item : ShoppingPlaces.withStore(item, store)),
     text: text.trim(),
     ...(schedule ? {
       scheduleMode: schedule.mode,
@@ -504,7 +505,7 @@ function normalizeRecurringPins(items) {
 }
 
 function getTaskOrderGroup(task) {
-  if (isShoppingMode()) return task.onHead ? 0 : 1;
+  if (isShoppingMode()) return (task.onHead ? "0:" : "1:") + ShoppingPlaces.group(task);
   if (getCountdownLabel(task)) return 3;
   let slot;
   if (task.recurringId) {
@@ -518,6 +519,7 @@ function getTaskOrderGroup(task) {
 }
 
 function sortOpenItems(items) {
+  if (isShoppingMode()) return ShoppingPlaces.sorted(items);
   // Stable within each group, preserving the user's manual order.
   return [...items].sort((a, b) => getTaskOrderGroup(a) - getTaskOrderGroup(b));
 }
@@ -540,7 +542,15 @@ function splitItemsForSorting() {
   return { visibleOpen, hiddenFuture, doneItems };
 }
 
-function saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems) {
+function saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems, moved) {
+  if (isShoppingMode()) {
+    const group = getTaskOrderGroup(moved);
+    const peers = visibleOpen.filter(item => getTaskOrderGroup(item) === group);
+    let index = 0;
+    setCurrentItems(shoppingItems.map(item =>
+      !item.done && getTaskOrderGroup(item) === group ? peers[index++] : item));
+    return;
+  }
   setCurrentItems([...visibleOpen, ...hiddenFuture, ...doneItems]);
 }
 
@@ -555,7 +565,7 @@ function moveTaskToTop(id) {
 
   const [movedItem] = visibleOpen.splice(index, 1);
   visibleOpen.splice(targetIndex, 0, movedItem);
-  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems);
+  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems, item);
   renderTasks();
 }
 
@@ -571,7 +581,7 @@ function moveTaskToBottom(id) {
 
   const [movedItem] = visibleOpen.splice(index, 1);
   visibleOpen.splice(targetIndex, 0, movedItem);
-  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems);
+  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems, item);
   renderTasks();
 }
 
@@ -587,7 +597,7 @@ function moveTaskBy(id, direction) {
 
   const [movedItem] = visibleOpen.splice(index, 1);
   visibleOpen.splice(targetIndex, 0, movedItem);
-  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems);
+  saveSortedVisibleItems(visibleOpen, hiddenFuture, doneItems, item);
   renderTasks();
 }
 
@@ -1288,10 +1298,10 @@ function updateScheduleVisibility() {
   if (mode !== "range" && scheduleEndDate) scheduleEndDate.value = "";
 }
 
-function createShoppingItemsFromText(text) {
+function createShoppingItemsFromText(text, store) {
   const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   const uniqueLines = lines.length ? lines : [text.trim()];
-  uniqueLines.reverse().forEach(line => createTask(line));
+  uniqueLines.reverse().forEach(line => createTask(line, null, null, {store}));
 }
 
 function setSortMode(nextMode) {
@@ -1303,7 +1313,8 @@ function setSortMode(nextMode) {
   renderTasks();
 }
 
-function openTaskDialog(mode, task = null) {
+function openTaskDialog(mode, task = null, place = "") {
+  ShoppingPlaces.add.show(isShoppingMode(), task ? ShoppingPlaces.name(task) : place);
   editingTaskId = mode === "edit" ? task.id : null;
   if (mode === "edit") {
     dialogTitle.innerHTML = "<mark>מה לשנות פה?</mark>";
@@ -1387,7 +1398,8 @@ function openViewTaskDialog(task, kind = activeList) {
   viewingTaskId = task.id;
   viewingTaskKind = kind === "shopping" ? "shopping" : "tasks";
   document.getElementById("toPackage").hidden = !window.Packages || viewingTaskKind !== "shopping" || task.done;
-  viewTaskText.value = task.text;
+  ShoppingPlaces.edit.show(viewingTaskKind === "shopping", ShoppingPlaces.name(task));
+  viewTaskText.defaultValue = viewTaskText.value = task.text;
   resetViewMoveControls(task);
   viewTaskDialog.showModal();
   setTimeout(() => {
@@ -1404,8 +1416,14 @@ function saveViewTaskText() {
   if (viewingTaskKind === "shopping") {
     shoppingItems = shoppingItems.map(item => {
       if (item.id !== viewingTaskId) return item;
+      // Leave fields untouched when a sync arrived while the editor was open.
+      const input = ShoppingPlaces.edit.input;
+      const edited = newText !== viewTaskText.defaultValue.trim();
+      const moved = input.value.trim() !== input.defaultValue;
+      if (!edited && !moved) return item;
       changed = true;
-      return { ...item, text: newText };
+      const next = edited ? {...item, text:newText} : item;
+      return moved ? ShoppingPlaces.withStore(next, input.value.trim()) : next;
     });
     if (changed) saveShoppingItems();
   } else {
@@ -1419,6 +1437,7 @@ function saveViewTaskText() {
 }
 
 function closeViewTaskDialog() {
+  if (viewingTaskKind === "shopping" && !ShoppingPlaces.edit.input.reportValidity()) return false;
   saveViewTaskText();
   viewTaskDialog.close();
   viewTaskText.value = "";
@@ -1727,7 +1746,11 @@ function createActiveRangeNote(task) {
   content.type = "button";
   content.className = "head-note-button range-note-button";
   content.addEventListener("click", () => openViewTaskDialog(task));
-  content.innerHTML = `<strong>${task.text}</strong><small>${formatDateRange(task)}</small>`;
+  const title = document.createElement("strong");
+  title.textContent = task.text;
+  const dates = document.createElement("small");
+  dates.textContent = formatDateRange(task);
+  content.append(title, dates);
 
   const barWrap = document.createElement("div");
   barWrap.className = "range-progress-wrap";
@@ -1801,7 +1824,8 @@ function renderTasks() {
 
   const activeRanges = shopping ? [] : items.filter(isActiveRangeTask);
   const openItems = getOpenTaskRows();
-  const doneItems = items.filter(item => item.done);
+  const completed = items.filter(item => item.done);
+  const doneItems = shopping ? ShoppingPlaces.sorted(completed) : completed;
   emptyState.hidden = openItems.length > 0 || doneItems.length > 0 || activeRanges.length > 0;
 
   const next = !shopping && !sortMode ? openItems.find(belongsToToday) : null;
@@ -1830,6 +1854,8 @@ function renderTasks() {
     }
     taskList.appendChild(createTaskRow(task));
   });
+
+  if (shopping) ShoppingPlaces.headings(taskList, openItems, !sortMode);
 
   if (doneItems.length > 0) {
     const doneBlock = document.createElement("section");
@@ -1860,6 +1886,7 @@ function renderTasks() {
       const doneList = document.createElement("div");
       doneList.className = "done-list";
       doneItems.forEach(task => doneList.appendChild(createTaskRow(task)));
+      if (shopping) ShoppingPlaces.headings(doneList, doneItems, false);
       doneBlock.appendChild(doneList);
     }
 
@@ -2008,13 +2035,13 @@ taskForm.addEventListener("submit", event => {
   }
 
   if (editingTaskId) {
-    updateTask(editingTaskId, text, schedule);
+    updateTask(editingTaskId, text, schedule, isShoppingMode() ? ShoppingPlaces.add.input.value.trim() : undefined);
     closeTaskDialog();
     return;
   }
 
   if (isShoppingMode()) {
-    createShoppingItemsFromText(text);
+    createShoppingItemsFromText(text, ShoppingPlaces.add.input.value.trim());
   } else {
     createTask(text, null, schedule);
   }
@@ -2030,6 +2057,10 @@ taskForm.addEventListener("submit", event => {
 });
 
 cancelDeleteButton.addEventListener("click", closeDeleteDialog);
+viewTaskDialog.querySelector("form").addEventListener("submit", event => {
+  event.preventDefault();
+  closeViewTaskDialog();
+});
 closeViewDialogButton.addEventListener("click", closeViewTaskDialog);
 closeViewBottomButton.addEventListener("click", closeViewTaskDialog);
 if (deleteViewTaskButton) deleteViewTaskButton.addEventListener("click", deleteViewedTask);

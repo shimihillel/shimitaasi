@@ -222,7 +222,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
   mount($('packagesMobile'),true);
   $('toPackage').onclick=()=>{
     const id=viewingTaskId;
-    closeViewTaskDialog();
+    if (closeViewTaskDialog() === false) return;
     const shop=shoppingItems.find(t=>t.id===id);
     if(shop)edit(null,shop);
   };

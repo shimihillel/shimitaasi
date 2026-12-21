@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="שימי, תעשי" />
   <title>שימי, תעשי</title>
-  <!-- app-version: v33.2 -->
+  <!-- app-version: v33.3 -->
   <link rel="manifest" href="manifest.json?v=29.1" />
   <link rel="apple-touch-icon" href="icons/icon-v29-180.png" />
   <link rel="icon" href="icons/icon-v29-32.png" />
@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="today.css?v=30.4.1" />
   <link rel="stylesheet" href="sync.css?v=31.1" />
   <link rel="stylesheet" href="packages.css?v=33" />
+  <link rel="stylesheet" href="shopping.css?v=33.3" />
 </head>
 <body class="soft-premium">
   <main class="app-shell" aria-live="polite">
@@ -122,6 +123,14 @@
         </div>
       </div>
       <p class="hint"><span id="charCount">0</span>/900</p>
+      <div class="store-field" id="addStore" hidden>
+        <label for="addStoreInput">איפה קונים? <span>לא חובה</span></label>
+        <div class="store-entry">
+          <input id="addStoreInput" type="text" placeholder="שם חנות או קטגוריה" autocomplete="off" disabled />
+          <button type="button" class="store-clear" aria-label="הסרת מקום הקנייה" hidden>×</button>
+        </div>
+        <div class="store-choices" role="group" aria-label="בחירה מהירה"></div>
+      </div>
       <button class="save-button" type="submit">שימי, תעשי</button>
     </form>
   </dialog>
@@ -141,6 +150,14 @@
       <button class="icon-close" id="closeViewDialogButton" type="button" aria-label="סגירה">×</button>
       <h2><mark>הפתק המלא</mark></h2>
       <textarea id="viewTaskText" class="view-task-text" rows="5" aria-label="טקסט המטלה המלא"></textarea>
+      <div class="store-field" id="editStore" hidden>
+        <label for="editStoreInput">איפה קונים? <span>לא חובה</span></label>
+        <div class="store-entry">
+          <input id="editStoreInput" type="text" placeholder="שם חנות או קטגוריה" autocomplete="off" disabled />
+          <button type="button" class="store-clear" aria-label="הסרת מקום הקנייה" hidden>×</button>
+        </div>
+        <div class="store-choices" role="group" aria-label="בחירה מהירה"></div>
+      </div>
       <div id="viewMoveBlock" class="view-move-block" hidden>
         <button class="secondary-button view-move-toggle" id="viewMoveToggle" type="button">בוא נזיז</button>
         <div id="viewMovePanel" class="view-move-panel" hidden>
@@ -375,6 +392,6 @@
       <p id="syncMessage" role="status"></p>
     </div>
   </dialog>
-  <script src="bootstrap.js?v=33.2"></script>
+  <script src="bootstrap.js?v=33.3"></script>
 </body>
 </html>
