@@ -47,13 +47,16 @@
         $('syncConflictText').textContent = 'אותה משימה השתנתה בשני מכשירים. שתי הגרסאות נשמרו בעותק השחזור. בחרי איזו גרסה להציג כשיש הבדל; משימות אחרות יישמרו.';
         const versions = $('syncConflictVersions'); versions.replaceChildren();
         const seen = new Set();
-        const describe = item => !item ? 'נמחקה' : [item.text, item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
+        const describe = item => !item ? 'נמחקה' : [item.text, item.description, item.imageId ? 'עם תמונה' : '', item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
         for (const conflict of result.conflicts) {
           const key = conflict.list + ':' + conflict.id;
           if (seen.has(key)) continue; seen.add(key);
           const item = document.createElement('p');
           item.textContent = 'במכשיר הזה: ' + describe(conflict.local) + '\nבמכשיר השני: ' + describe(conflict.remote);
           item.style.whiteSpace = 'pre-line'; versions.append(item);
+          for (const [label,t] of [['במכשיר הזה',conflict.local],['במכשיר השני',conflict.remote]]) {
+            if (t?.imageId) versions.append(label,TaskDetails.photo(t.imageId));
+          }
         }
         status('נדרשת בחירה לפני סנכרון', 'error');
         return;
@@ -61,7 +64,12 @@
       if (M.equal(result.data, cloud.data) && cloud.revision > 0) {
         S.accept(cloud, submitted, owner);
       } else {
-        const { data, error } = await client.rpc('shimi_commit', { expected_revision: cloud.revision, next_data: result.data });
+        const images = await TaskImages.collect(result.data.tasks,cloud.data.tasks);
+        if (run !== generation || user?.id !== owner) return;
+        const args = {expected_revision:cloud.revision,next_data:result.data};
+        const {data,error} = Object.keys(images).length
+          ? await client.rpc('shimi_commit_images',{...args,images})
+          : await client.rpc('shimi_commit',args);
         if (error) throw error;
         if (run !== generation || user?.id !== owner) return;
         if (!data?.ok) continue; // A different device won the revision race: reread and rebase.
@@ -100,7 +108,8 @@
   $('syncButton').addEventListener('click', () => { details(); $('syncDialog').showModal(); });
   $('closeSyncButton').addEventListener('click', () => $('syncDialog').close());
   $('syncOriginalBackup').addEventListener('click', () => { S.downloadOriginal(); backupDownloaded = true; message('עותק הגיבוי נשלח להורדה. שמרי אותו לפני החיבור הראשון.'); });
-  $('syncRecoveryBackup').addEventListener('click', () => S.downloadRecovery());
+  $('syncRecoveryBackup').addEventListener('click', () => S.downloadRecovery().catch(() =>
+    message('לא הצלחנו להוריד את כל התמונות לגיבוי. בדקי את החיבור ונסי שוב.')));
   $('syncKeepLocal').addEventListener('click', () => resolveConflict(false));
   $('syncKeepRemote').addEventListener('click', () => resolveConflict(true));
   $('syncActivate').addEventListener('click', () => {
@@ -192,6 +201,7 @@
     // Do not await another auth call inside Supabase's auth callback.
     if (user?.id !== session?.user?.id) { generation++; clearPasswords(); }
     user = session?.user || null;
+    TaskImages.connect(client,user?.id);
     window.ParcelStore?.connect(client,user?.id);
     setTimeout(() => {
       details();

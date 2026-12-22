@@ -395,6 +395,7 @@ function createTask(text, recurringId = null, schedule = null, extra = {}) {
     shoppingItems.unshift(newItem);
     saveShoppingItems();
   } else {
+    Object.assign(newItem,extra.details);
     tasks.unshift(newItem);
     saveTasks();
   }
@@ -402,10 +403,11 @@ function createTask(text, recurringId = null, schedule = null, extra = {}) {
   renderTasks();
 }
 
-function updateTask(id, text, schedule = null, store) {
+function updateTask(id, text, schedule = null, store, details) {
   const items = currentItems().map(item => item.id === id ? {
     ...(store === undefined ? item : ShoppingPlaces.withStore(item, store)),
     text: text.trim(),
+    ...details,
     ...(schedule ? {
       scheduleMode: schedule.mode,
       scheduleDate: schedule.date || null,
@@ -1099,7 +1101,10 @@ function renderFutureCalendarDayList() {
     row.className = `calendar-task-row${isRangeTask(task) ? " range-calendar-task" : ""}`;
     const visibleNow = isTaskVisibleNow(task);
     const label = isRangeTask(task) ? `בין תאריכים · ${formatDateRange(task)}` : (task.scheduleMode === "from" ? "החל מ־" : (task.scheduleTime || "בתאריך"));
-    row.innerHTML = `<strong>${task.text}</strong><span>${label}${visibleNow ? " · ברשימה" : ""}</span>`;
+    const title = document.createElement("strong"), info = document.createElement("span");
+    title.textContent = task.text;
+    info.textContent = label + (visibleNow ? " · ברשימה" : "");
+    row.append(title,info);
     row.addEventListener("click", () => openViewTaskDialog(task));
     futureCalendarDayList.appendChild(row);
   });
@@ -1130,6 +1135,15 @@ function createFutureRow(task) {
       ? `${formatCalendarDate(task.scheduleDate)} עד ${formatCalendarDate(task.scheduleEndDate)}`
       : `החל מ־${formatCalendarDate(task.scheduleDate)}`;
   text.append(strong, meta);
+  if (task.description || task.imageId) {
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'future-detail-title';
+    strong.replaceWith(open);
+    open.append(strong);
+    open.onclick = () => openViewTaskDialog(task,"tasks");
+    TaskDetails.preview(task,open);
+  }
 
   const actions = document.createElement("div");
   actions.className = "future-actions";
@@ -1186,7 +1200,7 @@ function closeBackupDialog() {
   importBackupInput.value = "";
 }
 
-function exportBackup() {
+async function exportBackup() {
   if (!window.ParcelStore?.ready && !confirm("החבילות לא זמינות. להוריד גיבוי של המשימות והקניות בלבד?")) return;
   const data = {
     app: "shimi-taasi",
@@ -1198,6 +1212,8 @@ function exportBackup() {
     recurringTasks,
     suggestions: suggestionCounts
   };
+  try { data.taskImages = await TaskImages.collect(data.tasks); }
+  catch { backupStatus.textContent = "לא הצלחנו להוריד את כל התמונות. בדקי את החיבור ונסי שוב."; return; }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -1234,6 +1250,7 @@ function importBackupFile(file) {
       if (data.packages !== undefined) ParcelStore.validate(data.packages);
       const message = data.packages === undefined ? "השחזור יחליף משימות וקניות וישאיר את החבילות כמו שהן. להמשיך?" : "השחזור יחליף את המשימות, הקניות והחבילות. להמשיך?";
       if (!window.confirm(message)) return;
+      await TaskImages.restore(data.tasks,data.taskImages);
       if (data.packages !== undefined) await ParcelStore.restore(data.packages, true);
       tasks = data.tasks;
       shoppingItems = data.shoppingItems;
@@ -1331,10 +1348,13 @@ function openTaskDialog(mode, task = null, place = "") {
   setSelectedSchedule(task);
   taskInput.placeholder = isShoppingMode() && mode !== "edit" ? "אפשר גם כמה שורות:\nחלב\nביצים\nמגבונים" : "כתוב פה...";
   taskInput.value = task?.text || "";
+  TaskDetails.add.show(!isShoppingMode(),task);
   updateCharCount();
   renderSuggestions();
   taskDialog.showModal();
-  setTimeout(() => taskInput.focus(), 50);
+  taskDialog.scrollTop = 0;
+  if (task?.imageId || task?.description) closeDialogButton.focus({preventScroll:true});
+  else setTimeout(() => taskInput.focus(), 50);
 }
 
 function closeTaskDialog() {
@@ -1400,8 +1420,14 @@ function openViewTaskDialog(task, kind = activeList) {
   document.getElementById("toPackage").hidden = !window.Packages || viewingTaskKind !== "shopping" || task.done;
   ShoppingPlaces.edit.show(viewingTaskKind === "shopping", ShoppingPlaces.name(task));
   viewTaskText.defaultValue = viewTaskText.value = task.text;
+  TaskDetails.view.show(viewingTaskKind === "tasks",task);
   resetViewMoveControls(task);
   viewTaskDialog.showModal();
+  viewTaskDialog.scrollTop = 0;
+  if (viewingTaskKind === "tasks" && (task.description || task.imageId)) {
+    closeViewDialogButton.focus({preventScroll:true});
+    return;
+  }
   setTimeout(() => {
     viewTaskText.focus();
     viewTaskText.setSelectionRange(viewTaskText.value.length, viewTaskText.value.length);
@@ -1411,7 +1437,7 @@ function openViewTaskDialog(task, kind = activeList) {
 function saveViewTaskText() {
   if (!viewingTaskId) return;
   const newText = viewTaskText.value.trim();
-  if (!newText) return;
+  if (!newText && viewingTaskKind === "shopping") return;
   let changed = false;
   if (viewingTaskKind === "shopping") {
     shoppingItems = shoppingItems.map(item => {
@@ -1427,18 +1453,20 @@ function saveViewTaskText() {
     });
     if (changed) saveShoppingItems();
   } else {
-    tasks = tasks.map(item => {
-      if (item.id !== viewingTaskId) return item;
-      changed = true;
-      return { ...item, text: newText };
-    });
-    if (changed) saveTasks();
+    const current = tasks.find(t => t.id === viewingTaskId);
+    if (!TaskDetails.view.ready(current)) return false;
+    const patch = TaskDetails.view.changes();
+    if (newText && newText !== viewTaskText.defaultValue.trim()) patch.text = newText;
+    if (current && Object.keys(patch).length) {
+      tasks = tasks.map(item => item === current ? {...item,...patch} : item);
+      saveTasks();
+    }
   }
 }
 
 function closeViewTaskDialog() {
   if (viewingTaskKind === "shopping" && !ShoppingPlaces.edit.input.reportValidity()) return false;
-  saveViewTaskText();
+  if (saveViewTaskText() === false) return false;
   viewTaskDialog.close();
   viewTaskText.value = "";
   viewingTaskId = null;
@@ -1476,9 +1504,8 @@ function applyViewMove() {
     viewMoveEndDate.focus();
     return;
   }
-  saveViewTaskText();
-  const moved = moveTaskToSchedule(viewingTaskId, mode, date, time, revealDays, endDate);
-  if (moved) closeViewTaskDialog();
+  const id = viewingTaskId;
+  if (closeViewTaskDialog() !== false) moveTaskToSchedule(id, mode, date, time, revealDays, endDate);
 }
 
 function openRecurringDialog() {
@@ -1608,6 +1635,7 @@ function createTaskRow(task) {
   const titleLine = document.createElement("div");
   titleLine.className = "task-title-line";
   titleLine.appendChild(taskText);
+  if (!isShoppingMode()) TaskDetails.preview(task,taskText);
 
   if (!task.done) {
     const headButtonInline = document.createElement("button");
@@ -1773,6 +1801,7 @@ function createActiveRangeNote(task) {
   });
 
   row.append(label, content, deleteButton, barWrap, progressText);
+  TaskDetails.preview(task,content);
   return row;
 }
 
@@ -2034,8 +2063,10 @@ taskForm.addEventListener("submit", event => {
     return;
   }
 
+  if (!TaskDetails.add.ready(tasks.find(t=>t.id===editingTaskId))) return;
+  const details = TaskDetails.add.changes();
   if (editingTaskId) {
-    updateTask(editingTaskId, text, schedule, isShoppingMode() ? ShoppingPlaces.add.input.value.trim() : undefined);
+    updateTask(editingTaskId, text, schedule, isShoppingMode() ? ShoppingPlaces.add.input.value.trim() : undefined, details);
     closeTaskDialog();
     return;
   }
@@ -2043,7 +2074,7 @@ taskForm.addEventListener("submit", event => {
   if (isShoppingMode()) {
     createShoppingItemsFromText(text, ShoppingPlaces.add.input.value.trim());
   } else {
-    createTask(text, null, schedule);
+    createTask(text, null, schedule, {details});
   }
 
   if (isShoppingMode()) {
@@ -2151,9 +2182,14 @@ hairWashLater.addEventListener("click", () => {
 
 window.addEventListener("keydown", event => {
   if (event.key === "Escape") {
+    if (TaskDetails.viewer.open) return;
+    if (viewTaskDialog.open) {
+      event.preventDefault();
+      closeViewTaskDialog();
+      return;
+    }
     if (taskDialog.open) closeTaskDialog();
     if (deleteDialog.open) closeDeleteDialog();
-    if (viewTaskDialog.open) closeViewTaskDialog();
     if (recurringDialog.open) closeRecurringDialog();
     if (recurringFormDialog.open) closeRecurringForm();
     if (deleteRecurringDialog.open) closeDeleteRecurringDialog();

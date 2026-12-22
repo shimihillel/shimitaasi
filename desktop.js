@@ -57,7 +57,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=33.3';
+  sheet.href = 'desktop.css?v=33.4';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -365,6 +365,11 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
     $('later').hidden=!reminders.length;
     $('laterItems').innerHTML=reminders.map((t,i)=>row(t,i,reminders.length>1?reminders:null)).join('');
+    const byId = new Map(tasks.map(task=>[task.id,task]));
+    for (const button of root.querySelectorAll('.row[data-kind="tasks"] .text[data-edit]')) {
+      const task = byId.get(button.dataset.edit);
+      if (task) TaskDetails.preview(task,button);
+    }
     const next=visibleOpen.find(t=>t.onHead)||visibleOpen[0]||extraShopping[0]||ranges[0];
     const nextKind=extraShopping.length && !visibleOpen.length ? 'shopping' : activeList;
     root.querySelector('.note').dataset.kind=nextKind;
@@ -386,6 +391,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   function search() {
     const q=$('query').value.trim().toLocaleLowerCase();
     const matches = (list,kind) => list.filter(t=>t.text.toLocaleLowerCase().includes(q)||
+      (kind==='tasks' && typeof t.description==='string' && t.description.toLocaleLowerCase().includes(q))||
       (kind==='shop' && ShoppingPlaces.name(t).toLocaleLowerCase().includes(q))).map(t=>{
       const info=kind==='shop'?(ShoppingPlaces.name(t)||'לקנות'):kind==='rec'?'קבועות':formatCalendarDate(t.scheduleDate||t.doneAt||today,false);
       return '<button data-found="'+esc(t.id)+'" data-kind="'+kind+'">'+esc(t.text)+'<small>'+esc(info)+'</small></button>';
