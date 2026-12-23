@@ -83,7 +83,7 @@ window.ParcelStore = (() => {
     return change(next=>{
       const row=next.get(p.id);
       if(row?.payload!==p) throw Error('Changed elsewhere');
-      next.set(p.id,{...row,payload:null,dirty:true,version:crypto.randomUUID()});
+      next.set(p.id,{...row,payload:null,dirty:true,arrived:true,version:crypto.randomUUID()});
     });
   }
   function restore(items,replace) {
@@ -91,7 +91,7 @@ window.ParcelStore = (() => {
     return change(next=>{
       const keep=new Set(items.map(p=>p.id));
       if(replace) for(const [id,row] of next) {
-        if(!keep.has(id)) next.set(id,{...row,payload:null,dirty:true,version:crypto.randomUUID()});
+        if(!keep.has(id)) next.set(id,{...row,payload:null,dirty:true,arrived:false,version:crypto.randomUUID()});
       }
       for(const p of items) {
         const old=next.get(p.id);
@@ -140,10 +140,14 @@ window.ParcelStore = (() => {
         } else {
           check();
           const {payload}=row, data={id,user_id:uid,payload,version:row.version};
-          const q=!version?table().insert(data):
-            (payload?table().update({payload,version:row.version}):table().delete())
-              .eq('user_id',uid).eq('id',id).eq('version',version);
-          const result=await read(q.select('id'));
+          // An arrival and a backup replacement both remove a row. Keep the
+          // intent in the offline journal and send the same version guard.
+          const arrival=version && !payload && row.arrived;
+          const q=arrival ? client.rpc('shimi_arrive_parcel',{p_id:id,p_version:version}) :
+            (!version?table().insert(data):
+              (payload?table().update({payload,version:row.version}):table().delete())
+                .eq('user_id',uid).eq('id',id).eq('version',version)).select('id');
+          const result=await read(q);
           if(!result.length){schedule(500);continue;}
           changed.set(id,payload?{...row,base:row.version,dirty:false}:null);
         }

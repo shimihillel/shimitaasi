@@ -14,7 +14,7 @@
     }
     // Keep authentication and tasks available even if a parcel asset fails.
     try {
-      await load('parcel-store.js?v=33.5');
+      await load('parcel-store.js?v=33.6');
       await load('packages.js?v=33.5');
     } catch { document.getElementById('packagesTab').hidden = true; }
     await load('sync.js?v=33.5');
