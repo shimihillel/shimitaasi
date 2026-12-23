@@ -278,9 +278,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       button('data-up','העלאה',icon('up'),'up',!canSwap(list,index,index-1))+
       button('data-down','הורדה',icon('down'),'down',!canSwap(list,index,index+1))+'</span>':'';
     const draggable=!t.done && kind===activeList;
+    const inferred=kind==='shopping' && t.store_auto && t.store;
     return '<div class="row '+(t.done?'done':'')+'" data-item="'+id+'" data-kind="'+kind+'" draggable="'+draggable+'">'+handles+
       button('data-check',t.done?'ביטול סימון':kind==='shopping'?'סמני שנקנה':'סמני שבוצע',t.done?icon('check'):'','box')+
-      button('data-edit',t.text,'<span>'+esc(t.text)+(t.onHead&&!t.done?marker:'')+'</span>','text')+
+      button('data-edit',t.text+(inferred?' · חנות מהזיכרון':''),'<span>'+esc(t.text)+(inferred?ShoppingPlaces.badge:'')+(t.onHead&&!t.done?marker:'')+'</span>','text')+
       '<time title="'+esc(formatTaskMeta(t))+'">'+meta(t,kind)+'</time>'+
       (t.done?'':button('data-star',t.onHead?'הסרת הכוכב':'סימון בכוכב',icon('star'),'star '+(t.onHead?'on':'')))+'</div>';
   }

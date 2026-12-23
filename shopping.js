@@ -4,6 +4,49 @@ const ShoppingPlaces = (() => {
   const key = place => place.toLowerCase().replace(/[־‐‑–]/g, '-').replace(/\s+/g, ' ');
   const group = item => key(name(item));
   const order = new Intl.Collator('he', {numeric:true});
+  const itemKey = text => text.trim().replace(/\s+/g,' ').replace(/[A-Z]/g,c=>c.toLowerCase());
+  const seeds = [['מטליות מיקרופייבר','סטוק'],['מברשת לאסלה','סטוק'],
+    ['משחה לרון','סופר־פארם'],['פלקסיטול','סופר־פארם']];
+  const cacheKey = () => 'shimi-store-memory-v1:'+(ShimiStore.read().owner||'local');
+  let memory = new Map(seeds), loadedRevision, generation=0;
+  try {
+    for (const [k,v] of JSON.parse(localStorage.getItem(cacheKey())||'[]'))
+      if (typeof k==='string' && typeof v==='string') memory.set(k,v);
+  } catch { /* The optional offline cache can be rebuilt on sync. */ }
+  function cache() {
+    try { localStorage.setItem(cacheKey(),JSON.stringify([...memory])); }
+    catch { /* Never interrupt a list save if the suggestion cache is full. */ }
+  }
+  function learn(before,after) {
+    const old = new Map(before.map(i=>[i.id,i]));
+    let changed=false;
+    for (const item of after) {
+      const prev=old.get(item.id), place=name(item);
+      if (!place || (prev && prev.text===item.text && name(prev)===place &&
+        prev.store_auto===item.store_auto && (!item.done || prev.done))) continue;
+      memory.set(itemKey(item.text),place);
+      changed=true;
+    }
+    if (changed) { generation++; cache(); }
+  }
+  async function syncMemory(client,owner,revision,active) {
+    if (loadedRevision===revision) return;
+    const run=++generation, next=new Map(seeds);
+    try {
+      let cursor;
+      do {
+        let q=client.from('item_store_memory').select('name_key,store').eq('user_id',owner)
+          .order('name_key').limit(500);
+        const {data,error}=await (cursor?q.gt('name_key',cursor):q);
+        if (error || !Array.isArray(data) || run!==generation || !active()) return;
+        for (const row of data) next.set(row.name_key,row.store);
+        cursor=data.length===500?data.at(-1).name_key:null;
+      } while(cursor);
+      memory=next; loadedRevision=revision; cache();
+      add.suggest();
+    } catch { /* Use local suggestions and retry at the next successful sync. */ }
+  }
+  const badge = '<small class="store-auto" title="הצעה אוטומטית · אפשר לשנות בעריכה">חנות מהזיכרון</small>';
 
   function sorted(items) {
     const groups = new Map();
@@ -54,7 +97,12 @@ const ShoppingPlaces = (() => {
     const input = box.querySelector('input');
     const choices = box.querySelector('.store-choices');
     const clear = box.querySelector('.store-clear');
+    const hint = box.querySelector('label span');
+    hint.setAttribute('aria-live','polite');
+    let manual=false, auto=false, creating=false, groupPlace='';
     function refresh() {
+      hint.textContent = auto ? 'מהזיכרון · אפשר לשנות' : 'לא חובה';
+      hint.classList.toggle('suggested',auto);
       const selected = key(input.value.trim());
       clear.hidden = !input.value;
       for (const button of choices.children)
@@ -62,9 +110,31 @@ const ShoppingPlaces = (() => {
       const invalid = /[<>\u0000-\u001f\u007f-\u009f]/.test(input.value) || [...input.value.trim()].length > 80;
       input.setCustomValidity(invalid ? 'כתבי שם עד 80 תווים, בלי תווי בקרה או סוגריים משולשים.' : '');
     }
-    input.addEventListener('input', refresh);
-    clear.onclick = () => { input.value = ''; refresh(); input.focus(); };
-    function show(visible, value='') {
+    function choose() { manual=true; auto=false; refresh(); }
+    input.addEventListener('input', choose);
+    clear.onclick = () => { input.value = ''; choose(); input.focus(); };
+    function suggest() {
+      if (!creating || manual) return;
+      const text=document.getElementById('taskInput').value.trim();
+      input.value = text.includes('\n') ? '' : memory.get(itemKey(text))||'';
+      auto=!!input.value;
+      refresh();
+    }
+    function assignment(text) {
+      if (manual) return {store:input.value.trim()||null};
+      const store=memory.get(itemKey(text));
+      return store ? {store,store_auto:true} : {};
+    }
+    function resetEntry() {
+      // Keep a deliberately selected group while adding several products.
+      input.value=groupPlace;
+      manual=!!groupPlace; auto=false; refresh();
+    }
+    function show(visible, value='', item=null) {
+      creating=visible && id==='addStore' && !item;
+      groupPlace=creating ? value : '';
+      manual=!!value;
+      auto=!!(item?.store_auto && value);
       box.hidden = !visible;
       input.disabled = !visible;
       input.value = input.defaultValue = visible ? value : '';
@@ -79,22 +149,24 @@ const ShoppingPlaces = (() => {
           button.textContent = place;
           button.onclick = () => {
             input.value = key(input.value.trim()) === key(place) ? '' : place;
-            refresh();
+            choose();
           };
           choices.append(button);
         }
       }
       refresh();
     }
-    return {show, input};
+    return {show,input,suggest,assignment,resetEntry};
   }
 
   function withStore(item, place) {
     const next = {...item};
+    delete next.store_auto;
     if (place) next.store = place;
     else delete next.store;
     return next;
   }
 
-  return {name, group, sorted, headings, withStore, add:field('addStore'), edit:field('editStore')};
+  const add=field('addStore');
+  return {name,group,sorted,headings,withStore,add,edit:field('editStore'),learn,syncMemory,badge};
 })();

@@ -360,7 +360,9 @@ function saveTasks() {
 }
 
 function saveShoppingItems() {
+  const before = ShimiStore.read().data.shoppingItems;
   shoppingItems = ShimiStore.save("shoppingItems", shoppingItems);
+  ShoppingPlaces.learn(before,shoppingItems);
 }
 
 function saveRecurringTasks() {
@@ -391,7 +393,7 @@ function createTask(text, recurringId = null, schedule = null, extra = {}) {
   };
 
   if (isShoppingMode()) {
-    if (extra.store) newItem.store = extra.store;
+    Object.assign(newItem,extra.assignment);
     shoppingItems.unshift(newItem);
     saveShoppingItems();
   } else {
@@ -1315,10 +1317,10 @@ function updateScheduleVisibility() {
   if (mode !== "range" && scheduleEndDate) scheduleEndDate.value = "";
 }
 
-function createShoppingItemsFromText(text, store) {
+function createShoppingItemsFromText(text) {
   const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
   const uniqueLines = lines.length ? lines : [text.trim()];
-  uniqueLines.reverse().forEach(line => createTask(line, null, null, {store}));
+  uniqueLines.reverse().forEach(line => createTask(line, null, null, {assignment:ShoppingPlaces.add.assignment(line)}));
 }
 
 function setSortMode(nextMode) {
@@ -1331,7 +1333,7 @@ function setSortMode(nextMode) {
 }
 
 function openTaskDialog(mode, task = null, place = "") {
-  ShoppingPlaces.add.show(isShoppingMode(), task ? ShoppingPlaces.name(task) : place);
+  ShoppingPlaces.add.show(isShoppingMode(), task ? ShoppingPlaces.name(task) : place, task);
   editingTaskId = mode === "edit" ? task.id : null;
   if (mode === "edit") {
     dialogTitle.innerHTML = "<mark>מה לשנות פה?</mark>";
@@ -1418,7 +1420,7 @@ function openViewTaskDialog(task, kind = activeList) {
   viewingTaskId = task.id;
   viewingTaskKind = kind === "shopping" ? "shopping" : "tasks";
   document.getElementById("toPackage").hidden = !window.Packages || viewingTaskKind !== "shopping" || task.done;
-  ShoppingPlaces.edit.show(viewingTaskKind === "shopping", ShoppingPlaces.name(task));
+  ShoppingPlaces.edit.show(viewingTaskKind === "shopping", ShoppingPlaces.name(task),task);
   viewTaskText.defaultValue = viewTaskText.value = task.text;
   TaskDetails.view.show(viewingTaskKind === "tasks",task);
   resetViewMoveControls(task);
@@ -1596,6 +1598,10 @@ function createTaskRow(task) {
   taskText.type = "button";
   taskText.textContent = task.text;
   taskText.setAttribute("aria-label", "פתיחת המטלה המלאה");
+  if (isShoppingMode() && task.store_auto && task.store) {
+    taskText.insertAdjacentHTML("beforeend",ShoppingPlaces.badge);
+    taskText.setAttribute("aria-label",task.text+" · חנות מהזיכרון · פתיחה לעריכה");
+  }
   taskText.addEventListener("click", () => openViewTaskDialog(task));
 
   const longPreviewThreshold = 58;
@@ -2046,7 +2052,7 @@ if (viewMoveApply) viewMoveApply.addEventListener("click", applyViewMove);
 viewTaskDialog.querySelectorAll('input[name="viewMoveMode"]').forEach(input => input.addEventListener("change", updateViewMoveVisibility));
 taskForm.querySelectorAll('input[name="scheduleMode"]').forEach(input => input.addEventListener("change", updateScheduleVisibility));
 closeDialogButton.addEventListener("click", closeTaskDialog);
-taskInput.addEventListener("input", () => { updateCharCount(); });
+taskInput.addEventListener("input", () => { updateCharCount(); ShoppingPlaces.add.suggest(); });
 
 taskForm.addEventListener("submit", event => {
   event.preventDefault();
@@ -2066,13 +2072,16 @@ taskForm.addEventListener("submit", event => {
   if (!TaskDetails.add.ready(tasks.find(t=>t.id===editingTaskId))) return;
   const details = TaskDetails.add.changes();
   if (editingTaskId) {
-    updateTask(editingTaskId, text, schedule, isShoppingMode() ? ShoppingPlaces.add.input.value.trim() : undefined, details);
+    const input=ShoppingPlaces.add.input;
+    const moved=isShoppingMode() && input.value.trim()!==input.defaultValue;
+    updateTask(editingTaskId, text, schedule, moved ? input.value.trim() : undefined, details);
     closeTaskDialog();
     return;
   }
 
   if (isShoppingMode()) {
-    createShoppingItemsFromText(text, ShoppingPlaces.add.input.value.trim());
+    createShoppingItemsFromText(text);
+    ShoppingPlaces.add.resetEntry();
   } else {
     createTask(text, null, schedule, {details});
   }

@@ -9,6 +9,10 @@ window.ParcelStore = (() => {
   const owner = () => ShimiStore.read().owner;
   const linked = () => sessionId && sessionId === owner();
   const list = () => [...rows.values()].map(r => r.payload).filter(Boolean);
+  function validDay(value) {
+    return typeof value==='string' && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10)===value;
+  }
   function validate(items) {
     if (!Array.isArray(items)) throw Error('Invalid package list');
     const ids = new Set();
@@ -18,7 +22,8 @@ window.ParcelStore = (() => {
           !/^\d{4}-\d{2}-\d{2}$/.test(p.date) || !Number.isFinite(Date.parse(p.date)) ||
           !Number.isFinite(p.amount) || p.amount < 0 ||
           (p.categories != null && (!Array.isArray(p.categories) || p.categories.some(k=>typeof k!=='string'))) ||
-          ['tracking','note','category'].some(k=>p[k]!=null && typeof p[k]!=='string') ||
+          ['tracking','note','category','pickup_point','pickup_code','carrier'].some(k=>p[k]!=null && typeof p[k]!=='string') ||
+          (p.promised_date!=null && !validDay(p.promised_date)) ||
           (p.imageData && (typeof p.imageData!=='string' || !/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(p.imageData))) ||
           new Blob([JSON.stringify(p)]).size>2800000) throw Error('Invalid package');
       ids.add(p.id);

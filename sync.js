@@ -47,7 +47,7 @@
         $('syncConflictText').textContent = 'אותה משימה השתנתה בשני מכשירים. שתי הגרסאות נשמרו בעותק השחזור. בחרי איזו גרסה להציג כשיש הבדל; משימות אחרות יישמרו.';
         const versions = $('syncConflictVersions'); versions.replaceChildren();
         const seen = new Set();
-        const describe = item => !item ? 'נמחקה' : [item.text, item.description, item.imageId ? 'עם תמונה' : '', item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
+        const describe = item => !item ? 'נמחקה' : [item.text, item.store, item.description, item.imageId ? 'עם תמונה' : '', item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
         for (const conflict of result.conflicts) {
           const key = conflict.list + ':' + conflict.id;
           if (seen.has(key)) continue; seen.add(key);
@@ -77,7 +77,10 @@
       }
       const current = S.read();
       if (!M.equal(current.data, current.base)) { schedule(50); status('שומרת שינויים…'); }
-      else { status('מסונכרן', 'ok'); message('כל השינויים נשמרו בענן.'); }
+      else {
+        status('מסונכרן', 'ok'); message('כל השינויים נשמרו בענן.');
+        void ShoppingPlaces.syncMemory(client,owner,current.revision,()=>run===generation && user?.id===owner);
+      }
       details(); return;
     }
     status('ממתינה לעדכונים מהמכשיר השני'); schedule(2500);
