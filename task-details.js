@@ -53,6 +53,7 @@ const TaskDetails = (() => {
       <div class="task-picture"></div>
       <div role="status"></div>`;
     title.after(root);
+    const waiting=Notebook.followup(root);
     const note = root.querySelector('textarea'), input = root.querySelector('input');
     const choose = root.querySelector('.choose'), remove = root.querySelector('.remove');
     const picture = root.querySelector('.task-picture'), status = root.querySelector('[role=status]');
@@ -100,6 +101,7 @@ const TaskDetails = (() => {
       show(active,task) {
         generation++;
         root.hidden = !active;
+        waiting.show(active,task);
         title.classList.toggle('short-task-title',active);
         title.style.height = '';
         title.rows = active ? 1 : (id==='taskDescription' ? 3 : 5);
@@ -116,6 +118,7 @@ const TaskDetails = (() => {
       },
       ready(current) {
         if (root.hidden) return true;
+        if (!waiting.ready(current)) return false;
         if (choose.disabled) { status.textContent = 'התמונה עדיין בטעינה. חכי רגע ושמרי שוב.'; return false; }
         const p = this.changes();
         if (current && (('imageId' in p && (current.imageId||null) !== original && current.imageId !== image) ||
@@ -125,7 +128,7 @@ const TaskDetails = (() => {
         return true;
       },
       changes() {
-        const patch = {};
+        const patch = waiting.changes();
         if (!root.hidden && note.value !== note.defaultValue) patch.description = note.value || null;
         if (!root.hidden && image !== original) patch.imageId = image;
         return patch;
@@ -133,7 +136,8 @@ const TaskDetails = (() => {
     };
   }
   function preview(task,button) {
-    const text = typeof task.description === 'string' && task.description.trim();
+    const text = task.waiting_for ? 'מחכה ל'+task.waiting_for+(task.follow_up_date?' · '+formatCalendarDate(task.follow_up_date,false):'') :
+      typeof task.description === 'string' && task.description.trim();
     if (!text && !task.imageId) return;
     const wrap = document.createElement('div');
     wrap.className = 'task-summary';

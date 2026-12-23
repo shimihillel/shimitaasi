@@ -47,7 +47,7 @@
         $('syncConflictText').textContent = 'אותה משימה השתנתה בשני מכשירים. שתי הגרסאות נשמרו בעותק השחזור. בחרי איזו גרסה להציג כשיש הבדל; משימות אחרות יישמרו.';
         const versions = $('syncConflictVersions'); versions.replaceChildren();
         const seen = new Set();
-        const describe = item => !item ? 'נמחקה' : [item.text, item.store, item.description, item.imageId ? 'עם תמונה' : '', item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
+        const describe = item => !item ? 'נמחקה' : [item.text, item.store, item.brand, item.quantity, item.last_price, item.waiting_for, item.follow_up_date, item.waiting_update, item.description, item.imageId ? 'עם תמונה' : '', item.done ? 'בוצעה' : 'לביצוע', item.scheduleDate, item.scheduleTime].filter(Boolean).join(' · ');
         for (const conflict of result.conflicts) {
           const key = conflict.list + ':' + conflict.id;
           if (seen.has(key)) continue; seen.add(key);
@@ -64,7 +64,7 @@
       if (M.equal(result.data, cloud.data) && cloud.revision > 0) {
         S.accept(cloud, submitted, owner);
       } else {
-        const images = await TaskImages.collect(result.data.tasks,cloud.data.tasks);
+        const images = await TaskImages.collect([...result.data.tasks,...(result.data.products||[])],[...cloud.data.tasks,...(cloud.data.products||[])]);
         if (run !== generation || user?.id !== owner) return;
         const args = {expected_revision:cloud.revision,next_data:result.data};
         const {data,error} = Object.keys(images).length

@@ -21,21 +21,48 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
   const money=n=>`<bdi dir="ltr">₪${n.toLocaleString('en-US',{maximumFractionDigits:2})}</bdi>`;
   const date=p=>p.date.split('-').reverse().join('.');
   const age=p=>{
+    if(p.arrived_on)return 'הגיעה ב־'+date({date:p.arrived_on});
     const days=(Date.parse(todayKey())-Date.parse(p.date))/86400000;
     return days===0?'הזמנת היום':days===1?'הזמנת אתמול':days===2?'הזמנת לפני יומיים':days>0?`הזמנת לפני ${days} ימים`:date(p);
   };
   const visual=p=>p.imageData?`<img alt="תמונת ההזמנה" src="${esc(p.imageData)}">`:box;
   const get=id=>S.list().find(p=>p.id===id);
   const views=[];
+  const stages={open:'פתוחות',transit:'בדרך',pickup:'לאיסוף',late:'באיחור',archive:'הגיעו',credit:'ממתינה לזיכוי'};
+  let stage='open';
+  function matches(p,s) {
+    if(s==='archive')return !!p.arrived_on;
+    if(s==='credit')return p.arrived_on && p.return_status==='returned';
+    if(p.arrived_on)return false;
+    if(s==='open')return true;
+    if(s==='late')return !!late(p);
+    const collecting=!!(p.pickup_point || p.pickup_code);
+    return s==='pickup'?collecting:!collecting&&!late(p);
+  }
+  function returns(p) {
+    if(p.return_status==='refunded')return '<span class="return-label paid">הזיכוי התקבל</span>';
+    if(p.return_status==='returned')return '<span class="return-label">הוחזרה · ממתינה לזיכוי</span>';
+    if(!p.return_deadline)return '';
+    const days=daysBetweenKeys(todayKey(),p.return_deadline);
+    const title=days<0?'מועד ההחזרה עבר':days===0?'יום אחרון להחזרה':'החזרה עד '+date({date:p.return_deadline});
+    return '<span class="return-label'+(days<=7?' urgent':'')+'">'+title+'</span>';
+  }
+  function navigation(p) {
+    if(!p.pickup_point||p.arrived_on)return '';
+    const q=encodeURIComponent(p.pickup_point);
+    return '<div class="pickup-nav">ניווט לאיסוף'+
+      '<a target="_blank" rel="noopener noreferrer" href="https://www.waze.com/ul?q='+q+'&amp;navigate=yes">Waze</a>'+
+      '<a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query='+q+'">Google Maps</a></div>';
+  }
   let selected, query='', filter='', order='newest';
   const modes={newest:'חדש קודם',oldest:'ישן קודם',high:'סכום גבוה',low:'סכום נמוך',store:'לפי חנות'};
   const options=obj=>Object.entries(obj).map(([key,value])=>`<option value="${key}">${value}</option>`).join('');
   function results(all) {
     const field=([a,b])=>a.localeCompare(b,'he');
-    const chronological=(a,b)=>field([a.date,b.date])||field([a.createdAt,b.createdAt]);
+    const chronological=(a,b)=>field([a.arrived_on||a.date,b.arrived_on||b.date])||field([a.createdAt,b.createdAt]);
     const sort={newest:(a,b)=>chronological(b,a),oldest:chronological,high:(a,b)=>b.amount-a.amount,low:(a,b)=>a.amount-b.amount,store:(a,b)=>field([a.store,b.store])};
     return all.filter(p=>(!filter||cats(p).includes(filter))&&
-      [p.item,p.store,p.tracking,p.note,p.pickup_point,p.pickup_code,p.carrier,p.promised_date,...cats(p).map(label)].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort(sort[order]);
+      [p.item,p.store,p.tracking,p.note,p.pickup_point,p.pickup_code,p.carrier,p.promised_date,p.arrived_on,p.return_deadline,...cats(p).map(label)].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort(sort[order]);
   }
   function pickup(p) {
     if(!p.pickup_point && !p.pickup_code)return '';
@@ -45,17 +72,17 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
     </div>`;
   }
   function late(p) {
-    return p.status==='open' && p.promised_date && p.promised_date<todayKey()
+    return !p.arrived_on && p.promised_date && p.promised_date<todayKey()
       ? '<span class="late">באיחור</span>' : '';
   }
   function card(p,mobile) {
     const color=({kids:'#f1ebfd',shoes:'#f8e5e9',home:'#def2ed',beauty:'#fbe7dc'})[p.category];
-    const line=pickup(p);
+    const line=p.arrived_on?'':pickup(p);
     return `<div class="parcel ${!mobile&&p.id===selected?'chosen':''}${line?' has-pickup':''}">
       <div class="photo" style="background:${typeof color==='string'&&color.startsWith('#')?color:'#f4ecfd'}">${visual(p)}</div>
-      <div class="summary"><button data-pick="${p.id}" aria-label="פרטים על ${esc(p.store)} ${esc(p.item)}"><strong dir="auto">${esc(p.store)}</strong></button><div dir="auto">${esc(p.item)}</div>${late(p)}${mobile?`<small>${age(p)}</small>`:''}</div>
+      <div class="summary"><button data-pick="${p.id}" aria-label="פרטים על ${esc(p.store)} ${esc(p.item)}"><strong dir="auto">${esc(p.store)}</strong></button><div dir="auto">${esc(p.item)}</div>${late(p)}${returns(p)}${mobile?`<small>${age(p)}</small>`:''}</div>
       ${mobile?'':`<div class="ago">${age(p)}<small>${date(p)}</small></div>`}
-      <div class="value">${money(p.amount)}${mobile?`<button class="done" data-arrive="${p.id}" aria-label="החבילה מ${esc(p.store)} הגיעה">${ic('check')}הגיעה</button>`:''}</div>${mobile?'':ic('left')}${line}</div>`;
+      <div class="value">${money(p.amount)}${mobile&&!p.arrived_on?`<button class="done" data-arrive="${p.id}" aria-label="החבילה מ${esc(p.store)} הגיעה">${ic('check')}הגיעה</button>`:''}</div>${mobile?'':ic('left')}${line}</div>`;
   }
   function detail(p,mobile=false) {
     return `<section class="detail" data-id="${p.id}">
@@ -63,14 +90,21 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
     <div class="note">${flash}<h3><bdi>${esc(p.store)}</bdi></h3><p dir="auto">${esc(p.item)}</p>
     ${p.imageData?`<button class="big" data-action="zoom" aria-label="הגדלת התמונה">${visual(p)}</button>`:''}
     <div class="spread"><time>${ic('cal')}${date(p)}</time><strong>${money(p.amount)}</strong></div></div>
-    ${pickup(p)}
+    ${pickup(p)}${navigation(p)}
     <div class="info">
+    ${p.arrived_on?`<div class="spread">הגיעה בתאריך<time>${date({date:p.arrived_on})}</time></div>`:''}
+    ${p.return_deadline?`<div class="spread">החזרה עד<time>${date({date:p.return_deadline})}</time></div>`:''}
+    ${p.return_status||p.return_deadline<=todayKey()&&p.return_deadline?returns(p):''}
     ${p.carrier?`<div class="spread">חברת שליחויות<bdi>${esc(p.carrier)}</bdi></div>`:''}
     ${p.promised_date?`<div class="spread">מסירה מובטחת ${late(p)}<time datetime="${p.promised_date}">${p.promised_date.split('-').reverse().join('.')}</time></div>`:''}
     <div class="spread">קטגוריות<div>${cats(p).map(c=>`<b>${label(c)}</b>`).join(' ')}</div></div>
     <div class="spread">מספר מעקב${p.tracking?`<button data-action="copy" title="העתקה"><bdi dir="ltr">${esc(p.tracking)}</bdi> ⧉</button>`:`<button data-action="edit">${ic('plus')}הוספה</button>`}</div>
     ${p.note?`<p class="pnote" dir="auto">${esc(p.note)}</p>`:''}</div>
-    <button class="done" data-arrive="${p.id}">${ic('check')}החבילה הגיעה</button>
+    ${p.arrived_on ? `<div class="return-tools">
+       ${!p.return_status?'<button class="done" data-action="returned">החזרתי לחנות</button>':
+         p.return_status==='returned'?'<button class="done" data-action="refunded">קיבלתי זיכוי</button>':''}
+       <button class="remind" data-action="reverse">${!p.return_status?'החזרה לחבילות הפתוחות':p.return_status==='returned'?'ביטול סימון החזרה':'ביטול סימון זיכוי'}</button>
+    </div>`:`<button class="done" data-arrive="${p.id}">${ic('check')}החבילה הגיעה</button>`}
     <button class="remind" data-action="remind">${ic('bell')}להוסיף תזכורת למשימות</button></section>`;
   }
   function mount(el,mobile) {
@@ -78,7 +112,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
     el.innerHTML=`${mobile?`<div class="splash">${box}<div><strong>איפה זה?!</strong><div class="p-count"></div></div><span class="p-sum"></span></div>`:
       `<header class="top"><div>${heading}<div class="sub"><span class="p-count"></span> <span class="p-sum"></span></div></div><button class="add" data-action="new">${ic('plus')}עוד חבילה</button></header>`}
     <div class="p-status" role="status"></div><div class="p-conflict"></div>
-    <div class="split"><section><div class="filters"><label class="find">${ic('search')}<input type="search" aria-label="חיפוש חבילות" placeholder="${mobile?'חנות, פריט או מס׳ מעקב':'חיפוש לפי חנות, פריט או מספר מעקב'}"></label>
+    <div class="split"><section><div role="group" class="p-stages" aria-label="מצב החבילה"></div><div class="filters"><label class="find">${ic('search')}<input type="search" aria-label="חיפוש חבילות" placeholder="${mobile?'חנות, פריט או מס׳ מעקב':'חיפוש לפי חנות, פריט או מספר מעקב'}"></label>
     <label class="category"><select aria-label="קטגוריה"><option value="">כל הקטגוריות</option>${options(types)}</select>${ic(mobile?'filter':'down')}</label>
     <label class="ordering">${ic('sort')}<select aria-label="מיון">${options(modes)}</select></label></div>
     <div class="p-results"></div></section><div class="p-detail"></div></div>
@@ -92,24 +126,29 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
     paint();
   }
   function paint() {
-    const all=S.list(), group=results(all);
+    const entries=S.list(), all=entries.filter(p=>matches(p,stage)), group=results(all);
     if(!group.some(p=>p.id===selected)) selected=group[0]?.id;
     const sum=all.reduce((s,p)=>s+Math.round(p.amount*100),0)/100;
     for(const {el,mobile,find} of views) {
       if(el.hidden||activeList!=='packages'||(mobile&&document.querySelector('.app-shell').hidden)) continue;
+      find('.p-stages').innerHTML=Object.entries(stages).map(([s,title])=>{
+        const n=entries.filter(p=>matches(p,s)).length;
+        if(s==='credit'&&!n&&stage!==s)return '';
+        return `<button data-stage="${s}" aria-pressed="${stage===s}">${title} <b>${n}</b></button>`;
+      }).join('');
       find('input').value=query;
       find('.category select').value=filter;
       find('.category').classList.toggle('filtered',!!filter);
       find('.ordering select').value=order;
-      find('.p-count').textContent=(all.length===1?'חבילה אחת':`${all.length} חבילות`)+' בדרך'+(mobile?' אלייך':' בסך');
+      find('.p-count').textContent=(all.length===1?'חבילה אחת':`${all.length} חבילות`)+(stage==='archive'?' בארכיון':stage==='credit'?' במעקב זיכוי':' פתוחות');
       find('.p-sum').innerHTML=money(sum);
       find('.p-status').textContent=S.status();
       const c=S.conflict;
-      const desc=p=>p?`${esc(p.store)} · ${esc(p.item)} · ${money(p.amount)} ${esc(p.tracking)} ${esc(p.note)} ${[p.pickup_point,p.pickup_code,p.carrier,p.promised_date].filter(Boolean).map(esc).join(' · ')}`:'נמחקה';
+      const desc=p=>p?`${esc(p.store)} · ${esc(p.item)} · ${money(p.amount)} ${esc(p.tracking)} ${esc(p.note)} ${[p.pickup_point,p.pickup_code,p.carrier,p.promised_date,p.arrived_on?'הגיעה ב־'+p.arrived_on:'',p.return_deadline,p.return_status==='returned'?'ממתינה לזיכוי':p.return_status==='refunded'?'קיבלת זיכוי':''].filter(Boolean).map(esc).join(' · ')}`:'נמחקה';
       find('.p-conflict').innerHTML=c?`החבילה השתנתה גם במכשיר אחר. איזו גרסה לשמור?
         <button data-action="here">כאן · ${desc(c.payload)}</button><button data-action="there">במכשיר השני · ${desc(c.other?.payload)}</button>`:'';
       find('[data-action=new]').disabled=!S.ready;
-      find('.p-results').innerHTML=group.map(p=>card(p,mobile)).join('')||(!S.ready||S.status().startsWith('טוענת')?'':`<div class="p-empty">${box}${all.length?'לא מצאתי חבילה מתאימה.<button data-action="reset">ניקוי החיפוש והסינון</button>':'אין חבילות בדרך כרגע.'}</div>`);
+      find('.p-results').innerHTML=group.map(p=>card(p,mobile)).join('')||(!S.ready||S.status().startsWith('טוענת')?'':`<div class="p-empty">${box}${all.length?'לא מצאתי חבילה מתאימה.<button data-action="reset">ניקוי החיפוש והסינון</button>':(stage==='archive'?'כאן יישמרו חבילות שתסמני שהגיעו.':'אין כרגע חבילות בקבוצה הזאת.')}</div>`);
       const info=find('.p-detail');
       if(!mobile) {
         if(info.dataset.selected!==selected)info.scrollTop=0;
@@ -142,6 +181,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
   async function click(e) {
     const btn=e.target.closest('button');
     if(!btn)return;
+    if(btn.dataset.stage){stage=btn.dataset.stage;reset();paint();e.currentTarget.querySelector('[data-stage='+stage+']')?.focus({preventScroll:true});return;}
     const {pick,arrive,action}=btn.dataset;
     const p=get(pick||arrive||btn.closest('[data-id]')?.dataset.id);
     try {
@@ -160,10 +200,17 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
           views.find(v=>!v.mobile)?.find(`[data-pick="${selected}"]`)?.focus({preventScroll:true});
         }
       }
-      if(arrive) {
+      if(arrive || ['returned','refunded','reverse'].includes(action)) {
+        if(arrive && p.arrived_on)return;
         btn.disabled=true;
-        await S.remove(p); sheet.close();
-        notice(`החבילה מ${p.store} הוסרה`,()=>S.put(p));
+        const next={...p,updatedAt:new Date().toISOString()};
+        if(arrive)next.arrived_on=todayKey();
+        else if(action!=='reverse')next.return_status=action;
+        else if(p.return_status)next.return_status=p.return_status==='refunded'?'returned':null;
+        else next.arrived_on=null;
+        await S.put(next,p); sheet.close();
+        notice(arrive?'החבילה נשמרה בארכיון ״הגיעו״':action==='returned'?'נוסף למעקב זיכוי':'החבילה עודכנה',
+          ()=>S.put({...p,arrived_on:p.arrived_on||null,return_status:p.return_status||null},next));
       }
       if(action==='edit'){sheet.close();edit(p);}
       if(action==='zoom'){zoom.innerHTML=close+visual(p);zoom.showModal();}
@@ -182,7 +229,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
       if(action==='remind'){
         sheet.close();
         openTaskDialog('add');
-        taskInput.value=`לבדוק מה עם החבילה מ${p.store} – ${p.item}`;
+        taskInput.value=p.return_status==='returned'?`לבדוק זיכוי מ${p.store} – ${p.item}`:`לבדוק מה עם החבילה מ${p.store} – ${p.item}`;
         updateCharCount();
       }
     }catch{btn.disabled=false;alert('לא הצלחנו להשלים את הפעולה. בדקי שוב את פרטי החבילה.');}
@@ -214,6 +261,7 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
         <label>נקודת איסוף<input name="pickup_point" dir="auto" value="${esc(p?.pickup_point)}"></label>
         <label>קוד איסוף<input name="pickup_code" dir="ltr" autocomplete="off" spellcheck="false" value="${esc(p?.pickup_code)}"></label>
       </fieldset>
+      <label>מועד אחרון להחזרה או לביטול<input type="date" max="9999-12-31" name="return_deadline" value="${esc(p?.return_deadline)}"></label>
       <label>הערות<textarea name="note" rows="2">${esc(p?.note)}</textarea></label>
       <div class="p-files"><label class="upload">בחירת תמונה<input type="file" accept="image/*"></label><span></span><button type="button">הסרת תמונה</button></div>
       </div><div class="p-error" role="alert"></div>
@@ -240,13 +288,13 @@ const heading=`<div class="title"><h1><span>איפה זה?!</span><svg class="br
       save.disabled=true;
       const now=new Date().toISOString(),id=p?.id||crypto.randomUUID(),categories=fd.getAll('category');
       if(!categories.length)categories.push('other');
-      const record={id,createdAt:p?.createdAt||now,updatedAt:now,status:'open',date:val('date'),store:val('store'),item:val('item'),
+      const record={id,arrived_on:p?.arrived_on||null,return_status:p?.return_status||null,return_deadline:val('return_deadline')||null,createdAt:p?.createdAt||now,updatedAt:now,status:'open',date:val('date'),store:val('store'),item:val('item'),
         pickup_point:val('pickup_point')||null,pickup_code:val('pickup_code')||null,
         carrier:val('carrier')||null,promised_date:val('promised_date')||null,
         amount:Number(val('amount')),tracking:val('tracking'),note:val('note'),category:categories[0],categories,imageData:image};
       try{await S.put(record,p);}
       catch{save.disabled=false;err.textContent='לא נשמר. בדקי אם החבילה השתנתה במכשיר אחר או נסי תמונה קטנה יותר.';return;}
-      editor.close();reset();selected=id;
+      editor.close();reset();stage=record.arrived_on?'archive':'open';selected=id;
       if(shop) {
         if(shoppingItems.some(t=>t.id===shop.id&&!t.done))toggleDone(shop.id,'shopping');
         notice('נוסף לחבילות');

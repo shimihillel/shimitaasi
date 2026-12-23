@@ -31,7 +31,7 @@
 <section id="planner" aria-label="היומן שלי" hidden></section>
 <section id="week" class="week" aria-label="השבוע שלי"></section>
 <div class="bottom">
-<section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="quiet" id="order"></button></div>
+<section class="list"><div class="between listhead"><h2 id="heading"></h2><button class="notebook-tool" id="deskTool"></button><button class="quiet" id="order"></button></div>
 <p id="sortHelp" hidden>גררי מטלה למקום הרצוי או השתמשי בחיצים. מטלות נעוצות יישארו במקומן.</p><section id="activeRanges" aria-label="עכשיו קורה" hidden></section><div id="items"></div><button id="doneToggle" class="doneToggle"></button><div id="done"></div><button class="quiet" id="clear" hidden>לנקות את כל מה שהושלם</button>
 <section id="later" aria-labelledby="laterTitle" hidden>
 <div class="between listhead"><h3 id="laterTitle">תזכורות להמשך</h3><button class="quiet" id="laterOrder" aria-controls="laterItems"></button></div>
@@ -57,7 +57,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=33.4';
+  sheet.href = 'desktop.css?v=33.9';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -119,6 +119,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   // underlying record even when it occurs in more than one calendar cell.
   function belongs(t,key) {
     if (t.done) return t.doneAt === key;
+    if (t.waiting_for) return key===today ? isTaskVisibleNow(t) : t.follow_up_date===key && key>today;
     if (isRangeTask(t)) return isDateInTaskRange(key,t);
     if (key === today) return belongsToToday(t);
     return t.scheduleMode !== 'now' && t.scheduleDate === key;
@@ -256,6 +257,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     if ($('agenda').open) renderAgenda();
   }
   function describe(t) {
+    if (t.waiting_for) return 'מעקב';
     if (isRangeTask(t)) return formatDateRange(t);
     if (isShoppingMode()) return '';
     if (view===4 || view===3) return formatCalendarDate(t.scheduleDate || t.doneAt || today,false);
@@ -305,7 +307,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     else if (view===1) view=0;
     const first=firstOfWeek(selected);
     const dayTasks=tasks.filter(t=>belongs(t,selected));
-    const starred=tasks.filter(t=>t.onHead&&!t.done);
+    const starred=tasks.filter(t=>t.onHead&&!t.done&&(!t.waiting_for||isTaskVisibleNow(t)));
     const shoppingStars=shoppingItems.filter(t=>t.onHead&&!t.done);
     const all=[dayTasks,shoppingItems,recurringTasks,starred.concat(shoppingStars),weekItems(first)];
     const items=all[view];
@@ -325,7 +327,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       const button=document.createElement('button');
       button.dataset.nav='packages';
       button.setAttribute('aria-label','חבילות');
-      button.innerHTML=Packages.icon+'<span>חבילות</span><small>'+ParcelStore.list().length+'</small>';
+      button.innerHTML=Packages.icon+'<span>חבילות</span><small>'+ParcelStore.list().filter(p=>!p.arrived_on).length+'</small>';
       $('nav').children[1].after(button);
       if(showing){$('nav').querySelector('.active')?.classList.remove('active');button.className='active';}
     }
@@ -345,6 +347,8 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('heading').textContent=view===0 ? (selected===today?'המשימות להיום':selected===tomorrowKey()?
       'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
     $('addLabel').textContent=view===1?'צריך לקנות':'עוד מטלה';
+    Notebook.tools($('deskTool'),view===1);
+    $('deskTool').hidden=view>1;
     $('order').hidden=view===4||!visibleOpen.length;
     $('laterOrder').hidden=reminders.length<2;
     if ($('order').hidden && $('laterOrder').hidden) sorting=false;
@@ -366,6 +370,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('clear').hidden=!(expanded&&done.length&&(view===1||view===0&&selected===today));
     $('later').hidden=!reminders.length;
     $('laterItems').innerHTML=reminders.map((t,i)=>row(t,i,reminders.length>1?reminders:null)).join('');
+    for (const button of root.querySelectorAll('.row[data-kind="shopping"] .text[data-edit]')) {
+      const item=shoppingItems.find(i=>i.id===button.dataset.edit);
+      if(item)Notebook.preview(item,button);
+    }
     const byId = new Map(tasks.map(task=>[task.id,task]));
     for (const button of root.querySelectorAll('.row[data-kind="tasks"] .text[data-edit]')) {
       const task = byId.get(button.dataset.edit);
@@ -604,7 +612,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   }
   function refresh(){
     if(!active()||dragging) return;
-    const state=JSON.stringify([todayKey(),activeList,tasks,shoppingItems,recurringTasks]);
+    const state=JSON.stringify([todayKey(),activeList,tasks,shoppingItems,recurringTasks,Notebook.saved()]);
     if(state===lastData) return;
     lastData=state;
     render();
@@ -625,7 +633,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     window.addEventListener('shimi-rendered',refresh);
     window.addEventListener('parcels-changed',()=>{
       const count=root.querySelector('[data-nav="packages"] small');
-      if(count)count.textContent=ParcelStore.list().length;
+      if(count)count.textContent=ParcelStore.list().filter(p=>!p.arrived_on).length;
     });
     new MutationObserver(syncStatus).observe(document.getElementById('syncStrip'),
       {subtree:true,childList:true,attributes:true,characterData:true});
@@ -633,4 +641,3 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
   root.prepend(sheet);
   shell.after(host);
 })();
-

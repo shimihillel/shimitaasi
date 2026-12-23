@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="שימי, תעשי" />
   <title>שימי, תעשי</title>
-  <!-- app-version: v33.6 -->
+  <!-- app-version: v33.9 -->
   <link rel="manifest" href="manifest.json?v=29.1" />
   <link rel="apple-touch-icon" href="icons/icon-v29-180.png" />
   <link rel="icon" href="icons/icon-v29-32.png" />
@@ -19,8 +19,9 @@
   <link rel="stylesheet" href="reorder.css?v=30.3" />
   <link rel="stylesheet" href="today.css?v=30.4.1" />
   <link rel="stylesheet" href="sync.css?v=31.1" />
-  <link rel="stylesheet" href="packages.css?v=33.5" />
+  <link rel="stylesheet" href="packages.css?v=33.9" />
   <link rel="stylesheet" href="shopping.css?v=33.5" />
+  <link rel="stylesheet" href="notebook.css?v=33.9" />
   <link rel="stylesheet" href="task-details.css?v=33.4" />
 </head>
 <body class="soft-premium">
@@ -69,6 +70,7 @@
         <p id="sortHint" class="sort-hint" hidden>גררי מהידית ⠿ למקום הרצוי · הסדר נשמר אוטומטית</p>
       </div>
 
+      <button id="notebookTool" class="notebook-tool" type="button"></button>
       <section id="headNote" class="head-note" hidden></section>
 
       <section id="taskList" class="task-list" aria-label="רשימה"></section>
@@ -159,6 +161,7 @@
         </div>
         <div class="store-choices" role="group" aria-label="בחירה מהירה"></div>
       </div>
+      <button id="viewProduct" type="button" class="secondary-button" hidden>פרטי מוצר ותמונה</button>
       <div id="viewMoveBlock" class="view-move-block" hidden>
         <button class="secondary-button view-move-toggle" id="viewMoveToggle" type="button">בוא נזיז</button>
         <div id="viewMovePanel" class="view-move-panel" hidden>
@@ -397,6 +400,6 @@
     <button type="button" aria-label="סגירת התמונה">×</button>
     <img alt="תמונת המשימה">
   </dialog>
-  <script src="bootstrap.js?v=33.6"></script>
+  <script src="bootstrap.js?v=33.9"></script>
 </body>
 </html>

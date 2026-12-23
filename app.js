@@ -193,7 +193,7 @@ function compareDateKeys(a, b) {
 }
 
 function isRangeTask(task) {
-  return Boolean(task && task.scheduleMode === "range" && task.scheduleDate && task.scheduleEndDate);
+  return Boolean(task && !task.waiting_for && task.scheduleMode === "range" && task.scheduleDate && task.scheduleEndDate);
 }
 
 function isActiveRangeTask(task) {
@@ -243,6 +243,7 @@ function getTaskRevealDate(task) {
 }
 
 function isFutureTask(task) {
+  if(task.waiting_for) return !task.done && (!task.follow_up_date || task.follow_up_date>todayKey());
   if (isRangeTask(task)) return compareDateKeys(task.scheduleDate, todayKey()) > 0;
   const revealDate = getTaskRevealDate(task);
   return Boolean(revealDate && revealDate > todayKey());
@@ -254,12 +255,13 @@ function isTaskVisibleNow(task) {
 }
 
 function belongsToToday(task) {
+  if(task.waiting_for) return isTaskVisibleNow(task);
   return !isRangeTask(task) && isTaskVisibleNow(task) &&
     !(task.scheduleMode === "exact" && task.scheduleDate > todayKey());
 }
 
 function getCountdownLabel(task) {
-  if (!task || task.scheduleMode !== "exact" || !task.scheduleDate || !isTaskVisibleNow(task)) return "";
+  if (!task || task.waiting_for || task.scheduleMode !== "exact" || !task.scheduleDate || !isTaskVisibleNow(task)) return "";
   const days = daysBetweenKeys(todayKey(), task.scheduleDate);
   if (days === 3) return "עוד 3 ימים";
   if (days === 2) return "עוד יומיים";
@@ -277,6 +279,7 @@ function formatCalendarDate(dateKey, includeWeekday = true) {
 }
 
 function formatTaskMeta(task) {
+  if(task.waiting_for && !task.done)return task.follow_up_date<todayKey()?'מועד המעקב עבר':'לבדוק היום';
   if (task.scheduleMode === "range" && task.scheduleDate && task.scheduleEndDate) {
     return formatDateRange(task);
   }
@@ -363,6 +366,7 @@ function saveShoppingItems() {
   const before = ShimiStore.read().data.shoppingItems;
   shoppingItems = ShimiStore.save("shoppingItems", shoppingItems);
   ShoppingPlaces.learn(before,shoppingItems);
+  Notebook.purchases(before,shoppingItems);
 }
 
 function saveRecurringTasks() {
@@ -434,6 +438,7 @@ function moveTaskToSchedule(id, mode, date, time = null, revealDays = 0, endDate
   tasks = tasks.map(item => {
     if (item.id !== id) return item;
     moved = true;
+    if(item.waiting_for)return {...item,follow_up_date:date,onHead:false};
     return {
       ...item,
       scheduleMode: mode,
@@ -916,7 +921,7 @@ function closeFutureDialog() {
 
 function getFutureTasks() {
   return tasks
-    .filter(task => !task.done && isFutureTask(task))
+    .filter(task => !task.done && !task.waiting_for && isFutureTask(task))
     .sort((a, b) => {
       const dateCompare = String(a.scheduleDate).localeCompare(String(b.scheduleDate));
       if (dateCompare !== 0) return dateCompare;
@@ -961,10 +966,12 @@ function setFutureViewMode(mode) {
 }
 
 function getCalendarTaskDate(task) {
+  if (task.waiting_for) return task.follow_up_date;
   return task.scheduleDate || getTaskRevealDate(task);
 }
 
 function isCalendarTask(task) {
+  if (task.waiting_for) return !task.done && !!task.follow_up_date;
   return Boolean(
     task &&
     !task.done &&
@@ -1102,7 +1109,7 @@ function renderFutureCalendarDayList() {
     const row = document.createElement("div");
     row.className = `calendar-task-row${isRangeTask(task) ? " range-calendar-task" : ""}`;
     const visibleNow = isTaskVisibleNow(task);
-    const label = isRangeTask(task) ? `בין תאריכים · ${formatDateRange(task)}` : (task.scheduleMode === "from" ? "החל מ־" : (task.scheduleTime || "בתאריך"));
+    const label = task.waiting_for ? "מעקב" : isRangeTask(task) ? `בין תאריכים · ${formatDateRange(task)}` : (task.scheduleMode === "from" ? "החל מ־" : (task.scheduleTime || "בתאריך"));
     const title = document.createElement("strong"), info = document.createElement("span");
     title.textContent = task.text;
     info.textContent = label + (visibleNow ? " · ברשימה" : "");
@@ -1137,7 +1144,7 @@ function createFutureRow(task) {
       ? `${formatCalendarDate(task.scheduleDate)} עד ${formatCalendarDate(task.scheduleEndDate)}`
       : `החל מ־${formatCalendarDate(task.scheduleDate)}`;
   text.append(strong, meta);
-  if (task.description || task.imageId) {
+  if (task.description || task.imageId || task.waiting_for) {
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'future-detail-title';
@@ -1207,6 +1214,8 @@ async function exportBackup() {
   const data = {
     app: "shimi-taasi",
     version: 33,
+    products: Notebook.products(),
+    includesArchive: true,
     packages: window.ParcelStore?.ready ? ParcelStore.list() : undefined,
     exportedAt: new Date().toISOString(),
     tasks,
@@ -1214,7 +1223,7 @@ async function exportBackup() {
     recurringTasks,
     suggestions: suggestionCounts
   };
-  try { data.taskImages = await TaskImages.collect(data.tasks); }
+  try { data.taskImages = await TaskImages.collect([...data.tasks,...data.products]); }
   catch { backupStatus.textContent = "לא הצלחנו להוריד את כל התמונות. בדקי את החיבור ונסי שוב."; return; }
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1252,8 +1261,9 @@ function importBackupFile(file) {
       if (data.packages !== undefined) ParcelStore.validate(data.packages);
       const message = data.packages === undefined ? "השחזור יחליף משימות וקניות וישאיר את החבילות כמו שהן. להמשיך?" : "השחזור יחליף את המשימות, הקניות והחבילות. להמשיך?";
       if (!window.confirm(message)) return;
-      await TaskImages.restore(data.tasks,data.taskImages);
-      if (data.packages !== undefined) await ParcelStore.restore(data.packages, true);
+      await TaskImages.restore([...data.tasks,...(data.products||[])],data.taskImages);
+      if (data.packages !== undefined) await ParcelStore.restore(data.packages, true, data.includesArchive===true);
+      if(data.products) ShimiStore.save('products',data.products);
       tasks = data.tasks;
       shoppingItems = data.shoppingItems;
       recurringTasks = normalizeRecurringPins(data.recurringTasks);
@@ -1424,6 +1434,8 @@ function openViewTaskDialog(task, kind = activeList) {
   viewTaskText.defaultValue = viewTaskText.value = task.text;
   TaskDetails.view.show(viewingTaskKind === "tasks",task);
   resetViewMoveControls(task);
+  if(task.waiting_for)viewMoveBlock.hidden=true;
+  document.getElementById('viewProduct').hidden=viewingTaskKind!=='shopping';
   viewTaskDialog.showModal();
   viewTaskDialog.scrollTop = 0;
   if (viewingTaskKind === "tasks" && (task.description || task.imageId)) {
@@ -1642,6 +1654,7 @@ function createTaskRow(task) {
   titleLine.className = "task-title-line";
   titleLine.appendChild(taskText);
   if (!isShoppingMode()) TaskDetails.preview(task,taskText);
+  else Notebook.preview(task,taskText);
 
   if (!task.done) {
     const headButtonInline = document.createElement("button");
@@ -1845,6 +1858,7 @@ function renderHeadNote(nextTask) {
 }
 
 function renderTasks() {
+  Notebook.tools(document.getElementById('notebookTool'),isShoppingMode());
   removeOldDoneTasks();
   taskList.innerHTML = "";
   const rawItems = currentItems();
@@ -2052,6 +2066,10 @@ if (viewMoveApply) viewMoveApply.addEventListener("click", applyViewMove);
 viewTaskDialog.querySelectorAll('input[name="viewMoveMode"]').forEach(input => input.addEventListener("change", updateViewMoveVisibility));
 taskForm.querySelectorAll('input[name="scheduleMode"]').forEach(input => input.addEventListener("change", updateScheduleVisibility));
 closeDialogButton.addEventListener("click", closeTaskDialog);
+document.getElementById("viewProduct").onclick=()=>{
+  const id=viewingTaskId;
+  if(closeViewTaskDialog()!==false)Notebook.editItem(shoppingItems.find(i=>i.id===id));
+};
 taskInput.addEventListener("input", () => { updateCharCount(); ShoppingPlaces.add.suggest(); });
 
 taskForm.addEventListener("submit", event => {
@@ -2191,7 +2209,7 @@ hairWashLater.addEventListener("click", () => {
 
 window.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    if (TaskDetails.viewer.open) return;
+    if (TaskDetails.viewer.open || Notebook.open()) return;
     if (viewTaskDialog.open) {
       event.preventDefault();
       closeViewTaskDialog();

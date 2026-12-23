@@ -2,7 +2,7 @@
    in the last acknowledged cloud snapshot. First connection is always additive. */
 (function (root) {
   'use strict';
-  const lists = ['tasks', 'shoppingItems', 'recurringTasks'];
+  const lists = ['tasks', 'shoppingItems', 'recurringTasks', 'products'];
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   // JSONB may reorder object keys. Only the order of array entries matters.
   function equal(a, b) {
@@ -20,12 +20,17 @@
   function validate(data) {
     if (!data || typeof data !== 'object') throw new Error('Invalid snapshot');
     for (const name of lists) {
+      if (name === 'products' && !Object.hasOwn(data,name)) continue;
       if (!Array.isArray(data[name])) throw new Error('Invalid list: ' + name);
       const ids = new Set();
       for (const item of data[name]) {
         if (!item || typeof item.id !== 'string' || !item.id || typeof item.text !== 'string' || ids.has(item.id)) {
           throw new Error('Invalid or duplicate item: ' + name);
         }
+        if (name === 'products' && (item.id !== item.text.trim().replace(/\s+/g,' ').replace(/[A-Z]/g,c=>c.toLowerCase()) ||
+            !item.id || new TextEncoder().encode(item.id).length>2600 ||
+            (item.purchases!==undefined && (!item.purchases || typeof item.purchases!=='object' || Array.isArray(item.purchases)))))
+          throw Error('Invalid product');
         ids.add(item.id);
       }
     }
@@ -56,7 +61,14 @@
   function merge(base, local, remote) {
     validate(base); validate(local); validate(remote);
     const data = empty(), conflicts = [];
+    if (base.products || local.products || remote.products) {
+      data.products = [];
+      base = {products:[],...base};
+      local = {products:[],...local};
+      remote = {products:[],...remote};
+    }
     for (const name of lists) {
+      if (name==='products' && !data.products) continue;
       const b = new Map(base[name].map(x => [x.id, x]));
       const l = new Map(local[name].map(x => [x.id, x]));
       const r = new Map(remote[name].map(x => [x.id, x]));
@@ -91,7 +103,18 @@
           item = {};
           for (const field of new Set([...Object.keys(before || {}), ...Object.keys(here), ...Object.keys(there)])) {
             let value;
-            if (equal(here[field], there[field])) value = here[field];
+            if (name==='products' && field==='purchases') {
+              // Each completion has its own shopping item ID. Merge unrelated
+              // purchases and reversals without replacing the whole history.
+              value = {...there.purchases};
+              const prev=before?.purchases||{}, mine=here.purchases||{};
+              for(const key of new Set([...Object.keys(prev),...Object.keys(mine)])) {
+                if(prev[key]===mine[key])continue;
+                if(Object.hasOwn(mine,key))Object.defineProperty(value,key,{value:mine[key],enumerable:true,configurable:true,writable:true});
+                else delete value[key];
+              }
+            }
+            else if (equal(here[field], there[field])) value = here[field];
             else if (equal(here[field], before?.[field])) value = there[field];
             else if (equal(there[field], before?.[field])) value = here[field];
             else {

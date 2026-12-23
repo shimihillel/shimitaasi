@@ -23,7 +23,8 @@ window.ParcelStore = (() => {
           !Number.isFinite(p.amount) || p.amount < 0 ||
           (p.categories != null && (!Array.isArray(p.categories) || p.categories.some(k=>typeof k!=='string'))) ||
           ['tracking','note','category','pickup_point','pickup_code','carrier'].some(k=>p[k]!=null && typeof p[k]!=='string') ||
-          (p.promised_date!=null && !validDay(p.promised_date)) ||
+          ['promised_date','arrived_on','return_deadline'].some(k=>p[k]!=null && !validDay(p[k])) ||
+          (p.return_status!=null && (!p.arrived_on || !['returned','refunded'].includes(p.return_status))) ||
           (p.imageData && (typeof p.imageData!=='string' || !/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(p.imageData))) ||
           new Blob([JSON.stringify(p)]).size>2800000) throw Error('Invalid package');
       ids.add(p.id);
@@ -79,23 +80,16 @@ window.ParcelStore = (() => {
       next.set(p.id,{id:p.id,payload:p,base:current?.base||null,version:crypto.randomUUID(),dirty:true});
     });
   }
-  function remove(p) {
-    return change(next=>{
-      const row=next.get(p.id);
-      if(row?.payload!==p) throw Error('Changed elsewhere');
-      next.set(p.id,{...row,payload:null,dirty:true,arrived:true,version:crypto.randomUUID()});
-    });
-  }
-  function restore(items,replace) {
+  function restore(items,replace,includesArchive=false) {
     validate(items);
     return change(next=>{
       const keep=new Set(items.map(p=>p.id));
       if(replace) for(const [id,row] of next) {
-        if(!keep.has(id)) next.set(id,{...row,payload:null,dirty:true,arrived:false,version:crypto.randomUUID()});
+        if(!keep.has(id) && (includesArchive || !row.payload?.arrived_on)) next.set(id,{...row,payload:null,dirty:true,arrived:false,version:crypto.randomUUID()});
       }
       for(const p of items) {
         const old=next.get(p.id);
-        if(!replace && old) continue;
+        if(old && (!replace || (!includesArchive && old.payload?.arrived_on))) continue;
         next.set(p.id,{id:p.id,payload:p,base:old?.base||null,version:crypto.randomUUID(),dirty:true});
       }
     });
@@ -140,8 +134,7 @@ window.ParcelStore = (() => {
         } else {
           check();
           const {payload}=row, data={id,user_id:uid,payload,version:row.version};
-          // An arrival and a backup replacement both remove a row. Keep the
-          // intent in the offline journal and send the same version guard.
+          // Finish pending arrivals from v33.6 using the original guard.
           const arrival=version && !payload && row.arrived;
           const q=arrival ? client.rpc('shimi_arrive_parcel',{p_id:id,p_version:version}) :
             (!version?table().insert(data):
@@ -202,7 +195,7 @@ window.ParcelStore = (() => {
   window.addEventListener('offline',event);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
   setInterval(()=>{if(!document.hidden)schedule();},15000);
-  return {list,put,remove,restore,validate,started,status,resolve,
+  return {list,put,restore,validate,started,status,resolve,
     get ready(){return ready;}, get conflict(){return [...rows.values()].find(r=>r.conflict);},
     connect(api,id){client=api;if(sessionId!==id){generation++;firstRead=false;sessionId=id;if(ready)error='';event();}schedule();},
     refresh:()=>schedule()

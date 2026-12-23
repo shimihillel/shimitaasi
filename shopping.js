@@ -8,13 +8,14 @@ const ShoppingPlaces = (() => {
   const seeds = [['מטליות מיקרופייבר','סטוק'],['מברשת לאסלה','סטוק'],
     ['משחה לרון','סופר־פארם'],['פלקסיטול','סופר־פארם']];
   const cacheKey = () => 'shimi-store-memory-v1:'+(ShimiStore.read().owner||'local');
+  const labels=new Map();
   let memory = new Map(seeds), loadedRevision, generation=0;
   try {
-    for (const [k,v] of JSON.parse(localStorage.getItem(cacheKey())||'[]'))
-      if (typeof k==='string' && typeof v==='string') memory.set(k,v);
+    for (const [k,v,title] of JSON.parse(localStorage.getItem(cacheKey())||'[]'))
+      if (typeof k==='string' && typeof v==='string') {memory.set(k,v);labels.set(k,title||k);}
   } catch { /* The optional offline cache can be rebuilt on sync. */ }
   function cache() {
-    try { localStorage.setItem(cacheKey(),JSON.stringify([...memory])); }
+    try { localStorage.setItem(cacheKey(),JSON.stringify([...memory].map(([k,v])=>[k,v,labels.get(k)||k]))); }
     catch { /* Never interrupt a list save if the suggestion cache is full. */ }
   }
   function learn(before,after) {
@@ -24,7 +25,7 @@ const ShoppingPlaces = (() => {
       const prev=old.get(item.id), place=name(item);
       if (!place || (prev && prev.text===item.text && name(prev)===place &&
         prev.store_auto===item.store_auto && (!item.done || prev.done))) continue;
-      memory.set(itemKey(item.text),place);
+      memory.set(itemKey(item.text),place);labels.set(itemKey(item.text),item.text);
       changed=true;
     }
     if (changed) { generation++; cache(); }
@@ -35,11 +36,11 @@ const ShoppingPlaces = (() => {
     try {
       let cursor;
       do {
-        let q=client.from('item_store_memory').select('name_key,store').eq('user_id',owner)
+        let q=client.from('item_store_memory').select('name_key,name_display,store').eq('user_id',owner)
           .order('name_key').limit(500);
         const {data,error}=await (cursor?q.gt('name_key',cursor):q);
         if (error || !Array.isArray(data) || run!==generation || !active()) return;
-        for (const row of data) next.set(row.name_key,row.store);
+        for (const row of data) { next.set(row.name_key,row.store);labels.set(row.name_key,row.name_display||row.name_key); }
         cursor=data.length===500?data.at(-1).name_key:null;
       } while(cursor);
       memory=next; loadedRevision=revision; cache();
@@ -168,5 +169,10 @@ const ShoppingPlaces = (() => {
   }
 
   const add=field('addStore');
-  return {name,group,sorted,headings,withStore,add,edit:field('editStore'),learn,syncMemory,badge};
+  function remember(p) {
+    if(!p.store)return;
+    labels.set(p.id,p.text);memory.set(p.id,p.store);generation++;cache();
+  }
+  const library=()=>[...memory].map(([id,store])=>({id,store,text:labels.get(id)||id}));
+  return {itemKey,library,remember,name,group,sorted,headings,withStore,add,edit:field('editStore'),learn,syncMemory,badge};
 })();

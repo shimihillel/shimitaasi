@@ -94,9 +94,9 @@ const TaskImages = (() => {
     await local('readwrite', store => {
       const req = store.getAllKeys();
       req.onsuccess = () => {
-        if (document.querySelector('#taskDialog[open], #viewTaskDialog[open], #backupDialog[open]')) return;
+        if (document.querySelector('#taskDialog[open], #viewTaskDialog[open], #backupDialog[open], #productEdit[open]')) return;
         const s = ShimiStore.read();
-        const keep = refs([...s.data.tasks,...s.base.tasks,...s.conflicts.flatMap(c=>[c.local,c.remote])]);
+        const keep = refs([...s.data.tasks,...s.base.tasks,...(s.data.products||[]),...(s.base.products||[]),...s.conflicts.flatMap(c=>[c.local,c.remote])]);
         for (const id of req.result) if (!keep.has(id)) store.delete(id);
       };
     });

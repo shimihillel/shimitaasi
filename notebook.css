@@ -1,0 +1,39 @@
+/* Shared controls use the notebook's ink, lavender and ruled paper. */
+#notebookTool,.listhead .notebook-tool{align-items:center;justify-content:center;gap:6px;background:#f1eafb;color:#584174;border:1px solid #ded1ef;padding:6px 14px;border-radius:12px;font:600 15px Heebo,Arial,sans-serif;min-height:38px;cursor:pointer}
+#notebookTool{display:flex;margin:10px auto 12px}
+body.packages-mode #notebookTool{display:none}
+.listhead:has(.notebook-tool){flex-wrap:wrap;gap:8px}
+.listhead .notebook-tool{margin-inline-end:auto;font-size:14px}
+dialog.nb-dialog,.nb-wait{color:#392f47;font:500 16px/1.55 Heebo,Arial,sans-serif;text-align:start;direction:rtl}
+dialog.nb-dialog{width:min(530px,94vw);max-width:94vw;max-height:88dvh;background:#fffdfb;padding:0 18px 20px;border:1px solid #ded6ea;border-radius:23px;overflow:auto;box-shadow:0 22px 68px #23152e30;overscroll-behavior:contain}
+.nb-dialog::backdrop{background:#27173961;backdrop-filter:blur(2px)}
+.nb-dialog header,.nb-dialog .nb-bar,.nb-card,.nb-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nb-dialog header{justify-content:space-between;position:sticky;z-index:1;top:0;padding:16px 0 12px;background:#fffdfb}
+.nb-dialog h2{font:800 24px/1.4 Heebo,Arial,sans-serif;margin:0;color:#392f47}
+.nb-dialog button,.nb-wait button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:40px}
+.nb-dialog .nb-close{width:40px;border-radius:50%;font-size:24px;background:#f2edf8}
+.nb-dialog .nb-main,.nb-dialog .nb-soft,.nb-wait .nb-soft{background:#604682;color:white;padding:8px 14px;border-radius:12px;font-weight:650}
+.nb-dialog .nb-main{width:100%;min-height:46px;margin-top:8px}
+.nb-dialog .nb-soft,.nb-wait .nb-soft{background:#eee6fa;color:#513770;font-size:14px}
+.nb-dialog button:disabled{color:#306355;background:#e5f4ee;cursor:default}
+.nb-dialog .nb-bar{margin-block:0 12px}
+.nb-dialog .nb-bar input{flex:1;min-width:100px}
+.nb-dialog .nb-card{padding:14px 2px;border-top:1px solid #e7e0ed;gap:9px}
+.nb-card .nb-actions{flex-direction:column;gap:5px;margin-inline-start:auto}
+.nb-dialog .nb-info{display:grid;flex:1;min-width:min(135px,100%);background:none;padding:0;text-align:start;overflow-wrap:anywhere}
+.nb-info strong{font-weight:750;font-size:18px}
+.nb-info span,.nb-info b,.nb-muted{font-size:14px;color:#71677c}
+.nb-info b{color:#614686}
+.nb-info .nb-due,.nb-dialog [role=alert]{color:#a03147}
+.nb-link{color:#5a397e;font-size:15px;text-underline-offset:3px}
+.nb-dialog .task-thumb{flex:none;width:58px;height:62px;padding:0;overflow:hidden;border-radius:11px;background:#eee6fa}
+.nb-form,.nb-form label{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.nb-form label{gap:4px;color:#584b66;font-weight:600;font-size:14px}
+.nb-dialog input:not([hidden]),.nb-wait input{display:block;width:100%;min-width:0;padding:9px 10px;border:1px solid #d9cee8;box-shadow:none;background:white;border-radius:11px;height:44px;color:#362a47;font:400 16px Heebo,Arial,sans-serif;box-sizing:border-box}
+.nb-dialog input[readonly]{background:#f7f4fb}
+.nb-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nb-wait{margin-block:12px;border-block:1px solid #e3dceb;padding-block:10px}
+.nb-wait summary{color:#584174;font-weight:650;cursor:pointer;padding:4px}
+.nb-wait .nb-form{margin:10px 2px}
+.nb-wait small{font-weight:400}
+@media(max-width:375px){.nb-pair{grid-template-columns:minmax(0,1fr)}dialog.nb-dialog{padding-inline:12px}}

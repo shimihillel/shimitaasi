@@ -5,7 +5,7 @@
     const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
   });
   const start = async () => {
-    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=33.1', 'sync-store.js?v=33.4', 'progress.js?v=30.4', 'shopping.js?v=33.5', 'task-images.js?v=33.4', 'task-details.js?v=33.4', 'app.js?v=33.5', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=33.9', 'sync-store.js?v=33.9', 'progress.js?v=30.4', 'shopping.js?v=33.9', 'task-images.js?v=33.9', 'notebook.js?v=33.9', 'task-details.js?v=33.9', 'app.js?v=33.9', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
         script.onload = resolve; script.onerror = reject; document.body.append(script);
@@ -14,16 +14,16 @@
     }
     // Keep authentication and tasks available even if a parcel asset fails.
     try {
-      await load('parcel-store.js?v=33.6');
-      await load('packages.js?v=33.5');
+      await load('parcel-store.js?v=33.9');
+      await load('packages.js?v=33.9');
     } catch { document.getElementById('packagesTab').hidden = true; }
-    await load('sync.js?v=33.5');
+    await load('sync.js?v=33.9');
     // A desktop asset failure must never block the original notebook.
     const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
     const desktop = () => {
       if (!wide.matches) return;
       wide.removeEventListener('change', desktop);
-      load('desktop.js?v=33.5').catch(() => {});
+      load('desktop.js?v=33.9').catch(() => {});
     };
     wide.addEventListener('change', desktop);
     desktop();

@@ -114,8 +114,8 @@
     downloadOriginal() { download(JSON.parse(localStorage.getItem(BACKUP)), 'shimi-before-sync.json'); },
     async downloadRecovery() {
       const s = read();
-      const taskImages = await TaskImages.collect([...s.data.tasks,...s.conflicts.flatMap(c=>[c.local,c.remote])]);
-      download({ taskImages, app: 'shimi-taasi', version: 31, exportedAt: new Date().toISOString(), ...s.data, packages: window.ParcelStore?.ready ? ParcelStore.list() : undefined, conflicts: s.conflicts }, 'shimi-sync-recovery.json'); }
+      const taskImages = await TaskImages.collect([...s.data.tasks,...(s.data.products||[]),...s.conflicts.flatMap(c=>[c.local,c.remote])]);
+      download({ taskImages, includesArchive:true, app: 'shimi-taasi', version: 31, exportedAt: new Date().toISOString(), ...s.data, packages: window.ParcelStore?.ready ? ParcelStore.list() : undefined, conflicts: s.conflicts }, 'shimi-sync-recovery.json'); }
   };
   window.addEventListener('storage', event => { if (event.key === STATE && ready) { refresh(); notify(); } });
 })();
