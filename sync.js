@@ -193,6 +193,30 @@
     if (error) { message('היציאה לא הושלמה. נסי שוב.'); return; }
     message('יצאת מהחשבון. הנתונים נשארו במכשיר; הסנכרון יחזור לאחר כניסה לאותו חשבון.');
   });
+  window.ShimiActivity?.connect({
+    owner:()=>user?.id && user.id===S.read().owner,
+    read:before_seq=>client.rpc('shimi_activity',{before_seq}),
+    async restore(entry) {
+      if(!navigator.onLine)return {error:'offline'};
+      const owner=user?.id, run=generation;
+      if(!owner||S.read().owner!==owner)return {error:'account'};
+      if(busy||pendingConflict)return {error:'pending'};
+      const local=S.read();
+      if(!M.equal(local.data,local.base))return {error:'pending'};
+      if(entry.entity==='package' && (!window.ParcelStore?.ready || ParcelStore.conflict || ParcelStore.status()))
+        return {error:'pending'};
+      busy=true;
+      try {
+        const {data,error}=await client.rpc('shimi_restore_change',{aid:entry.audit_id,expected_revision:entry.revision});
+        if(run!==generation||user?.id!==owner)return {error:'account'};
+        if(error)throw error;
+        return data;
+      } finally {
+        busy=false;
+        if(run===generation){schedule(0);window.ParcelStore?.refresh();}
+      }
+    }
+  });
   details();
   if (!config?.enabled || !config.url || !config.publishableKey) {
     status('שמירה במכשיר'); $('syncLogin').hidden = true;
@@ -202,7 +226,7 @@
   client = supabase.createClient(config.url, config.publishableKey, { auth: { storageKey: 'shimi-taasi-auth-v1', detectSessionInUrl: true } });
   client.auth.onAuthStateChange((_event, session) => {
     // Do not await another auth call inside Supabase's auth callback.
-    if (user?.id !== session?.user?.id) { generation++; clearPasswords(); }
+    if (user?.id !== session?.user?.id) { generation++; window.ShimiActivity?.close(); clearPasswords(); }
     user = session?.user || null;
     TaskImages.connect(client,user?.id);
     window.ParcelStore?.connect(client,user?.id);

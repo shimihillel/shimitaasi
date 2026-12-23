@@ -16,6 +16,7 @@
 <nav aria-label="רשימות" id="nav"></nav>
 <section class="mini"><div class="mhead"><button id="monthTitle" title="פתיחת היומן המלא"></button><div class="line"><button class="arrow" data-m="-1" aria-label="חודש קודם" data-i="right"></button><button class="arrow" data-m="1" aria-label="חודש הבא" data-i="left"></button></div></div><div class="month" id="month"></div></section>
 <div class="aspace"></div>
+<button id="deskHistory" title="אורי טיפל בזה" aria-label="אורי טיפל בזה" hidden><span data-i="clock"></span><span>אורי טיפל בזה</span></button>
 <div class="foot">
   <button id="cloud" title="חיבור וסנכרון"><span data-i="cloud"></span><span id="status"></span></button>
   <button id="backup" title="גיבוי ושחזור" aria-label="גיבוי ושחזור" data-i="backup"></button>
@@ -57,7 +58,7 @@
 `;
   const sheet = document.createElement('link');
   sheet.rel = 'stylesheet';
-  sheet.href = 'desktop.css?v=33.9';
+  sheet.href = 'desktop.css?v=34.0';
   const shell = document.querySelector('.app-shell');
   const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
 const icons={
@@ -430,6 +431,10 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       $('planner').querySelector('[data-agenda="'+selected+'"]')?.focus({preventScroll:true});
   };
   $('backup').onclick=openBackupDialog;
+  if(window.ShimiActivity) {
+    $('deskHistory').hidden=false;
+    $('deskHistory').onclick=ShimiActivity.open;
+  }
   $('cloud').onclick=()=>document.getElementById('syncButton').click();
   $('monthTitle').onclick=()=>{
     if(returnTo) {monthly=true;goTo(keyFromDate(calendar));return;}

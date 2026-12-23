@@ -17,13 +17,15 @@
       await load('parcel-store.js?v=33.9');
       await load('packages.js?v=33.9');
     } catch { document.getElementById('packagesTab').hidden = true; }
-    await load('sync.js?v=33.9');
+    // A history asset failure must not interfere with the main sync.
+    try { await load('activity.js?v=34.0'); } catch { /* optional owner panel */ }
+    await load('sync.js?v=34.0');
     // A desktop asset failure must never block the original notebook.
     const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
     const desktop = () => {
       if (!wide.matches) return;
       wide.removeEventListener('change', desktop);
-      load('desktop.js?v=33.9').catch(() => {});
+      load('desktop.js?v=34.0').catch(() => {});
     };
     wide.addEventListener('change', desktop);
     desktop();

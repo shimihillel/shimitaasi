@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="שימי, תעשי" />
   <title>שימי, תעשי</title>
-  <!-- app-version: v33.9 -->
+  <!-- app-version: v34.0 -->
   <link rel="manifest" href="manifest.json?v=29.1" />
   <link rel="apple-touch-icon" href="icons/icon-v29-180.png" />
   <link rel="icon" href="icons/icon-v29-32.png" />
@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="sync.css?v=31.1" />
   <link rel="stylesheet" href="packages.css?v=33.9" />
   <link rel="stylesheet" href="shopping.css?v=33.5" />
-  <link rel="stylesheet" href="notebook.css?v=33.9" />
+  <link rel="stylesheet" href="notebook.css?v=34.0" />
   <link rel="stylesheet" href="task-details.css?v=33.4" />
 </head>
 <body class="soft-premium">
@@ -70,7 +70,10 @@
         <p id="sortHint" class="sort-hint" hidden>גררי מהידית ⠿ למקום הרצוי · הסדר נשמר אוטומטית</p>
       </div>
 
-      <button id="notebookTool" class="notebook-tool" type="button"></button>
+      <div class="notebook-actions">
+        <button id="notebookTool" class="notebook-tool" type="button"></button>
+        <button id="oriButton" type="button" hidden>אורי טיפל בזה</button>
+      </div>
       <section id="headNote" class="head-note" hidden></section>
 
       <section id="taskList" class="task-list" aria-label="רשימה"></section>
@@ -291,6 +294,7 @@
         <label class="import-label" for="importBackupInput">להעלות שחזור</label>
         <input id="importBackupInput" class="sr-only" type="file" accept="application/json,.json" />
       </div>
+      <button type="button" class="secondary-button" id="backupHistory" hidden>אורי טיפל בזה · היסטוריה וביטול</button>
       <p id="backupStatus" class="hint backup-status"></p>
     </div>
   </dialog>
@@ -400,6 +404,6 @@
     <button type="button" aria-label="סגירת התמונה">×</button>
     <img alt="תמונת המשימה">
   </dialog>
-  <script src="bootstrap.js?v=33.9"></script>
+  <script src="bootstrap.js?v=34.0"></script>
 </body>
 </html>
