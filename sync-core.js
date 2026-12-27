@@ -46,19 +46,49 @@
         open.id !== `recurring-${open.recurringId}-${open.createdAt}`) return null;
     return equal({ ...open, done: true, doneAt: open.createdAt }, done) ? done : null;
   }
-  // Startup prepends generated occurrences in reverse rule order. When the
-  // cloud already has them, this mechanical change isn't a manual reorder.
-  function startupOrder(base, local, previous, remote, day) {
-    const added = local.tasks.filter(t => !previous.has(t.id));
-    if (!added.every(t => remote.has(t.id) && t.done === false && t.createdAt === day)) return false;
+  // Startup prepends generated occurrences in reverse rule order. New
+  // one-off tasks have no previous position and are inserted independently.
+  function startupOrder(base, local, previous) {
+    const comparable = local.tasks.filter(t => previous.has(t.id) || t.recurringId);
+    const added = comparable.filter(t => !previous.has(t.id));
+    const day = added[0]?.createdAt;
+    if (!added.every(t => t.done === false && t.createdAt === day)) return false;
     const ids = new Set(added.map(t => t.id));
-    const generated = local.recurringTasks.map(rule => `recurring-${rule.id}-${day}`)
+    const generated = !added.length ? [] : local.recurringTasks.map(rule => `recurring-${rule.id}-${day}`)
       .filter(id => ids.has(id)).reverse();
-    const kept = new Set(local.tasks.map(t => t.id));
+    const kept = new Set(comparable.map(t => t.id));
     const existing = base.tasks.map(t => t.id).filter(id => kept.has(id));
-    return equal([...generated, ...existing], local.tasks.map(t => t.id));
+    return equal([...generated, ...existing], [...kept]);
   }
-  function merge(base, local, remote) {
+  // Compare relative positions. Creating, deleting, completing or reopening
+  // a task can change array indexes without moving any of its peers.
+  function reordered(previous, next) {
+    const stable = new Set();
+    for (const [id, old] of previous) {
+      if (next.has(id) && !!old.done === !!next.get(id).done) stable.add(id);
+    }
+    return !equal([...stable], [...next.keys()].filter(id => stable.has(id)));
+  }
+  // Keep the selected sequence intact. Insert tasks unique to the other
+  // device after their preceding shared task, including new tasks at the top.
+  function combineOrder(primary, other) {
+    const after = new Map();
+    let anchor = null;
+    for (const id of other.keys()) {
+      if (primary.has(id)) anchor = id;
+      else {
+        if (!after.has(anchor)) after.set(anchor, []);
+        after.get(anchor).push(id);
+      }
+    }
+    const ids = after.get(null) || [];
+    for (const id of primary.keys()) {
+      ids.push(id);
+      if (after.has(id)) ids.push(...after.get(id));
+    }
+    return ids;
+  }
+  function merge(base, local, remote, {preferRemoteFields = false, preferLocalOrder = false} = {}) {
     validate(base); validate(local); validate(remote);
     const data = empty(), conflicts = [];
     if (base.products || local.products || remote.products) {
@@ -73,21 +103,23 @@
       const l = new Map(local[name].map(x => [x.id, x]));
       const r = new Map(remote[name].map(x => [x.id, x]));
       const completions = new Map();
-      let remoteCompletionDay;
+      let ids;
       if (name === 'tasks') {
         for (const task of local.tasks) {
           if (b.has(task.id) || !r.has(task.id)) continue;
           const completed = newCompletion(task, r.get(task.id));
           if (!completed) continue;
           completions.set(task.id, completed);
-          if (completed !== task) remoteCompletionDay = completed.createdAt;
         }
+        // A new cloud arrangement wins over a stale list, including on the
+        // first pull. Only a drag made after submission is known to be newer.
+        const useRemote = !b.size || startupOrder(base, local, b) ||
+          (reordered(b, r) && !(preferLocalOrder && reordered(b, l)));
+        ids = useRemote ? combineOrder(r, l) : combineOrder(l, r);
+      } else {
+        const useRemote = equal([...b.keys()], [...l.keys()]);
+        ids = [...new Set(useRemote ? [...r.keys(), ...l.keys()] : [...l.keys(), ...r.keys()])];
       }
-      // Preserve the remote order unless this device explicitly changed order.
-      const useRemote = equal(base[name].map(x => x.id), local[name].map(x => x.id)) ||
-        (remoteCompletionDay && startupOrder(base, local, b, r, remoteCompletionDay));
-      const order = useRemote ? remote[name] : local[name];
-      const ids = [...new Set([...order, ...remote[name], ...local[name], ...base[name]].map(x => x.id))];
       for (const id of ids) {
         const before = b.get(id), here = l.get(id), there = r.get(id);
         let item;
@@ -118,7 +150,7 @@
             else if (equal(here[field], before?.[field])) value = there[field];
             else if (equal(there[field], before?.[field])) value = here[field];
             else {
-              value = here[field];
+              value = preferRemoteFields ? there[field] : here[field];
               conflicts.push({ list: name, id, field, reason: 'both-edited', local: clone(here), remote: clone(there) });
             }
             if (value !== undefined) Object.defineProperty(item, field, { value: clone(value), enumerable: true, writable: true, configurable: true });

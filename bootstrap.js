@@ -5,7 +5,7 @@
     const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
   });
   const start = async () => {
-    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=33.9', 'sync-store.js?v=33.9', 'progress.js?v=30.4', 'shopping.js?v=33.9', 'task-images.js?v=33.9', 'notebook.js?v=33.9', 'task-details.js?v=33.9', 'app.js?v=33.9', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=34.1', 'sync-store.js?v=34.1', 'progress.js?v=30.4', 'shopping.js?v=33.9', 'task-images.js?v=33.9', 'notebook.js?v=33.9', 'task-details.js?v=33.9', 'app.js?v=33.9', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
         script.onload = resolve; script.onerror = reject; document.body.append(script);
@@ -19,7 +19,7 @@
     } catch { document.getElementById('packagesTab').hidden = true; }
     // A history asset failure must not interfere with the main sync.
     try { await load('activity.js?v=34.0'); } catch { /* optional owner panel */ }
-    await load('sync.js?v=34.0');
+    await load('sync.js?v=34.1');
     // A desktop asset failure must never block the original notebook.
     const wide = matchMedia('(min-width: 1024px), (min-width: 800px) and (hover: hover) and (pointer: fine)');
     const desktop = () => {

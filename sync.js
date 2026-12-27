@@ -103,7 +103,10 @@
   function resolveConflict(preferRemote) {
     if (!pendingConflict || busy) return;
     const p = pendingConflict;
-    const result = preferRemote ? M.merge(S.read().base, p.cloud.data, p.submitted) : { data: p.merged };
+    // Choosing a conflicting field must not reverse the source of task order.
+    const result = preferRemote
+      ? M.merge(S.read().base, p.submitted, p.cloud.data, {preferRemoteFields:true})
+      : { data: p.merged };
     // Save all conflicting originals before establishing a new merge baseline.
     S.resolve(p.cloud, p.submitted, result.data, p.owner);
     pendingConflict = null; $('syncConflict').hidden = true; schedule(0);

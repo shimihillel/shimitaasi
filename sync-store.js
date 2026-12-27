@@ -52,7 +52,7 @@
     const state = read();
     if (state.owner && state.owner !== owner) throw new Error('Account mismatch');
     // Changes made while the HTTP request was running remain local and pending.
-    const result = M.merge(submitted, state.data, cloud.data);
+    const result = M.merge(submitted, state.data, cloud.data, {preferLocalOrder:true});
     keepConflicts(state, result.conflicts);
     state.owner = owner;
     state.base = M.clone(cloud.data);
@@ -64,7 +64,7 @@
   function resolve(cloud, submitted, chosen, owner) {
     const state = read();
     if (state.owner !== owner) throw new Error('Account mismatch');
-    const result = M.merge(submitted, state.data, chosen);
+    const result = M.merge(submitted, state.data, chosen, {preferLocalOrder:true});
     keepConflicts(state, result.conflicts);
     state.data = result.data; state.base = M.clone(cloud.data); state.revision = cloud.revision;
     commit(state); notify();
