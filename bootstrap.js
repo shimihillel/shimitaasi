@@ -5,7 +5,7 @@
     const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.body.append(script);
   });
   const start = async () => {
-    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=34.1', 'sync-store.js?v=34.1', 'progress.js?v=30.4', 'shopping.js?v=33.9', 'task-images.js?v=33.9', 'notebook.js?v=33.9', 'task-details.js?v=33.9', 'app.js?v=33.9', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
+    for (const src of ['auth-link.js?v=31', 'sync-core.js?v=34.2', 'sync-store.js?v=34.1', 'progress.js?v=30.4', 'shopping.js?v=33.9', 'task-images.js?v=33.9', 'notebook.js?v=33.9', 'task-details.js?v=33.9', 'app.js?v=33.9', 'calendar-swipe.js?v=27.1', 'reorder.js?v=33.3', 'sync-config.js?v=31', 'vendor/supabase.js?v=2.120.0']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script'); script.src = src;
         script.onload = resolve; script.onerror = reject; document.body.append(script);
@@ -25,7 +25,7 @@
     const desktop = () => {
       if (!wide.matches) return;
       wide.removeEventListener('change', desktop);
-      load('desktop.js?v=34.0').catch(() => {});
+      load('desktop.js?v=34.2').catch(() => {});
     };
     wide.addEventListener('change', desktop);
     desktop();

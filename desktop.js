@@ -170,11 +170,13 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       ? '<bdi dir="ltr">'+a.getDate()+'–'+b.getDate()+'</bdi> ב'+monthName(b)
       : a.getDate()+' ב'+months[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' – '+b.getDate()+' ב'+monthName(b);
   }
-  function renderWeek(first) {
+  function renderWeek(first, ranges) {
     renderRange(first);
     $('week').innerHTML = weekdayLabels.map((name,k)=>{
       const key = addDays(first,k);
-      const rows = pendingFor(key);
+      // The selected day's preview follows the same pins and manual order
+      // as the task list, even if a recurring task was just regenerated.
+      const rows = view===0 && selected===key ? visibleOpen.concat(ranges) : pendingFor(key);
       const more = rows.length-2;
       const events = rows.slice(0,2).map(t=>{
         const color = t.onHead ? 2 : t.recurringId ? 1 : isRangeTask(t) ? 3 : t.scheduleTime ? 0 : 1;
@@ -344,7 +346,7 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
       if ($('find').open) search();
       return;
     }
-    renderWeek(first);
+    renderWeek(first,ranges);
     $('heading').textContent=view===0 ? (selected===today?'המשימות להיום':selected===tomorrowKey()?
       'המשימות למחר':'משימות ליום '+dayName(selected)) : ['','רשימת קניות','','מסומנות בכוכב','כל השבוע'][view];
     $('addLabel').textContent=view===1?'צריך לקנות':'עוד מטלה';
@@ -390,10 +392,15 @@ const sprig='<svg class="doodle" viewBox="0 0 70 42" stroke="#796985" stroke-wid
     $('focusTime').innerHTML=next?meta(next,nextKind):'';
     $('finish').hidden=!next;
     if(next) $('finish').dataset.check=next.id;
-    $('score').textContent=done.length+' מתוך '+items.length;
-    $('fill').style.width=(items.length?100*done.length/items.length:0)+'%';
-    $('hint').textContent=!items.length?'דבר אחד בכל פעם.':!open.length?'זהו, הכל מסומן!':
-      open.length===1?'נשארה רק אחת.':done.length?'כבר התחלת, וזה הכי קשה.':'מתחילות עם דבר אחד קטן.';
+    // Match the phone's daily count. Early completions remain accessible
+    // in the completed section without increasing today's planned total.
+    const counted=view===0 && selected===today ? items.filter(belongsToToday) : items;
+    const finished=counted.filter(t=>t.done).length;
+    const remaining=counted.length-finished;
+    $('score').textContent=finished+' מתוך '+counted.length;
+    $('fill').style.width=(counted.length?100*finished/counted.length:0)+'%';
+    $('hint').textContent=!counted.length?'דבר אחד בכל פעם.':!remaining?'זהו, הכל מסומן!':
+      remaining===1?'נשארה רק אחת.':finished?'כבר התחלת, וזה הכי קשה.':'מתחילות עם דבר אחד קטן.';
     if ($('find').open) search();
   }
 

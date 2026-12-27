@@ -46,6 +46,24 @@
         open.id !== `recurring-${open.recurringId}-${open.createdAt}`) return null;
     return equal({ ...open, done: true, doneAt: open.createdAt }, done) ? done : null;
   }
+  function validDay(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+  // Only the generation watermark advanced. A title, schedule, pin change
+  // or biweekly reset must still go through normal conflict handling.
+  function generatedOnly(before, rule) {
+    if (!before || !validDay(rule.lastGeneratedAt)) return false;
+    const prior = before.lastGeneratedAt;
+    return (prior == null || (validDay(prior) && prior < rule.lastGeneratedAt)) &&
+      equal({ ...before, lastGeneratedAt:rule.lastGeneratedAt }, rule);
+  }
+  function hasOccurrence(tasks, rule) {
+    const day = rule.lastGeneratedAt;
+    return tasks.some(t => t.recurringId === rule.id && t.createdAt === day &&
+      t.id === `recurring-${rule.id}-${day}`);
+  }
   // Startup prepends generated occurrences in reverse rule order. New
   // one-off tasks have no previous position and are inserted independently.
   function startupOrder(base, local, previous) {
@@ -128,9 +146,15 @@
         else if (equal(here, before)) item = there;
         else if (equal(there, before)) item = here;
         else if (!here || !there) {
+          // An automatic occurrence does not undo an explicit rule deletion.
+          // Its task (including completion) is reconciled separately above.
+          if (name === 'recurringTasks' && generatedOnly(before, here || there) &&
+              hasOccurrence(here ? local.tasks : remote.tasks, here || there)) continue;
           // An edit made offline survives a concurrent deletion.
           item = here || there;
           conflicts.push({ list: name, id, reason: 'delete-edit', local: clone(here), remote: clone(there) });
+        } else if (name === 'recurringTasks' && generatedOnly(before, here) && generatedOnly(before, there)) {
+          item = here.lastGeneratedAt > there.lastGeneratedAt ? here : there;
         } else {
           item = {};
           for (const field of new Set([...Object.keys(before || {}), ...Object.keys(here), ...Object.keys(there)])) {
